@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>StepAhead: two shin sensors, live in your browser</title>
+<style>
+.viz-root {
+  color-scheme: light;
+  --plane: #f9f9f9; --surface: #ffffff; --ink: #191919; --muted: #666666; --grid: #e7e7e7; --axis: #c2c2c2; --edge: rgba(11,11,11,.10);
+  --walk: #b5b5b5; --obstacle: #257de0; --ascent: #f47230; --descent: #00b894; --area: rgba(25,25,25,.16); --good: #006c10; --bad: #b3282a;
+}
+@media (prefers-color-scheme: dark) {
+  :root:where(:not([data-theme="light"])) .viz-root {
+    color-scheme: dark;
+    --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #303030; --axis: #474747; --edge: rgba(255,255,255,.10);
+    --walk: #6f6f6f; --obstacle: #338ced; --ascent: #e76624; --descent: #00a888; --area: rgba(239,239,239,.20); --good: #53c556; --bad: #eb6263;
+  }
+}
+:root[data-theme="dark"] .viz-root {
+  color-scheme: dark;
+  --plane: #0b0b0b; --surface: #191919; --ink: #efefef; --muted: #9c9c9c; --grid: #303030; --axis: #474747; --edge: rgba(255,255,255,.10);
+  --walk: #6f6f6f; --obstacle: #338ced; --ascent: #e76624; --descent: #00a888; --area: rgba(239,239,239,.20); --good: #53c556; --bad: #eb6263;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--plane); color: var(--ink); font: 15px/1.5 system-ui, -apple-system, "Segoe UI", sans-serif; }
+main { max-width: 1080px; margin: 0 auto; padding: 28px 16px 48px; }
+h1 { font-size: 26px; line-height: 1.25; margin: 0 0 6px; font-weight: 650; }
+h2 { font-size: 16px; margin: 0 0 8px; font-weight: 600; }
+p { margin: 0 0 12px; max-width: 74ch; }
+.muted { color: var(--muted); }
+.small { font-size: 13px; }
+.card { background: var(--surface); border: 1px solid var(--edge); border-radius: 12px; padding: 16px; margin-top: 14px; }
+.controls { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: center; margin-top: 16px; }
+.group { display: inline-flex; border: 1px solid var(--axis); border-radius: 8px; overflow: hidden; }
+button { font: inherit; font-size: 14px; color: var(--ink); background: var(--surface); border: 0; padding: 7px 13px; cursor: pointer; }
+.group button + button { border-left: 1px solid var(--axis); }
+button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--obstacle); outline-offset: 2px; }
+#play { background: var(--ink); color: var(--surface); border-radius: 8px; padding: 8px 20px; font-weight: 600; min-width: 92px; }
+.scrub { flex: 1 1 220px; display: flex; gap: 10px; align-items: center; }
+.scrub input { flex: 1; accent-color: var(--ink); min-width: 120px; }
+.now { display: grid; grid-template-columns: 1fr 1fr 1.25fr; gap: 16px; }
+.now .label { font-size: 13px; color: var(--muted); }
+.big { font-size: 27px; line-height: 1.25; font-weight: 620; display: flex; align-items: center; gap: 10px; min-height: 38px; }
+.chip { width: 13px; height: 13px; border-radius: 4px; flex: none; }
+.bars { display: grid; grid-template-columns: auto 1fr 3.2em; gap: 3px 10px; align-items: center; font-size: 13px; }
+.track { height: 9px; background: var(--grid); border-radius: 0 4px 4px 0; }
+.fill { height: 9px; border-radius: 0 4px 4px 0; width: 0; }
+.num { font-variant-numeric: tabular-nums; text-align: right; }
+.plot { position: relative; }
+canvas { display: block; width: 100%; height: 470px; touch-action: pan-y; }
+#tip { position: absolute; pointer-events: none; background: var(--surface); border: 1px solid var(--axis); border-radius: 8px; padding: 8px 10px; font-size: 13px; display: none; min-width: 178px; box-shadow: 0 2px 10px rgba(0,0,0,.12); z-index: 2; }
+#tip strong { font-weight: 620; }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 13px; margin-bottom: 8px; }
+.legend span { display: inline-flex; align-items: center; gap: 7px; }
+.swatch { width: 14px; height: 10px; border-radius: 3px; }
+.stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+.stats .value { font-size: 22px; font-weight: 600; }
+.stats .label { font-size: 13px; color: var(--muted); }
+.wide { overflow-x: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 14px; }
+th, td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--grid); }
+th { color: var(--muted); font-weight: 500; }
+td.num, th.num { text-align: right; }
+td.num { white-space: nowrap; }
+.good { color: var(--good); } .bad { color: var(--bad); }
+.note { border-left: 3px solid var(--ascent); padding: 2px 0 2px 12px; margin: 12px 0; }
+a { color: inherit; }
+@media (max-width: 760px) { .now { grid-template-columns: 1fr 1fr; } .now > :last-child { grid-column: 1 / -1; } .stats { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 480px) { h1 { font-size: 22px; } .big { font-size: 20px; } }
+</style>
+</head>
+<body class="viz-root">
+<main>
+  <h1>What is this person about to do? Two shin sensors, live in your browser.</h1>
+  <p id="intro"></p>
+  <p class="note small" id="design" hidden>Design-phase version: this recording was used while the method was being designed. It is not a test result.</p>
+
+  <div class="controls">
+    <button id="play" type="button">Play</button>
+    <span class="group" id="clips" role="group" aria-label="Part of the session"></span>
+    <span class="group" id="speeds" role="group" aria-label="Speed"></span>
+    <span class="group" id="straps" role="group" aria-label="Sensors worn"></span>
+    <label class="scrub small"><span class="num" id="clock">0.0 s</span><input id="seek" type="range" min="0" value="0" aria-label="Position in the clip"></label>
+  </div>
+
+  <section class="card now" aria-live="off">
+    <div><div class="label">Marked by the researchers</div><div class="big"><span class="chip" id="trueChip"></span><span id="trueName"></span></div></div>
+    <div><div class="label">The network says</div><div class="big"><span class="chip" id="netChip"></span><span id="netName"></span></div></div>
+    <div class="bars" id="bars"></div>
+  </section>
+
+  <section class="card">
+    <div class="legend" id="legend"></div>
+    <div class="plot"><canvas id="plot" role="img" aria-label="Shin rotation, marked movement, network decision and muscle activity over the last six seconds. The table below lists every movement."></canvas><div id="tip" role="status"></div></div>
+  </section>
+
+  <section class="card stats" id="stats"></section>
+
+  <section class="card">
+    <h2>Obstacles and steps in this clip</h2>
+    <div class="wide"><table><thead><tr><th class="num">Time</th><th>What the person did</th><th>What the network did</th><th class="num">Delay after foot lift</th></tr></thead><tbody id="rows"></tbody></table></div>
+    <p class="small muted" id="summary" style="margin-top:10px"></p>
+  </section>
+
+  <section class="card small muted" id="about"></section>
+</main>
+<script>
+"use strict";
+const DATA = /*DATA*/null;
+const NAMES = ["No step", "Walking step", "Obstacle", "Step up", "Step down"];
+const COLORS = ["--axis", "--walk", "--obstacle", "--ascent", "--descent"];
+const MUSCLES = [["Left shin muscle", 0], ["Left calf muscle", 2], ["Right shin muscle", 4], ["Right calf muscle", 6]];
+const $ = id => document.getElementById(id);
+const css = name => getComputedStyle(document.body).getPropertyValue(name).trim();
+const make = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+// ------------------------------------------------------------------------------------------------ numbers in the page
+const bytes = text => Uint8Array.from(atob(text), c => c.charCodeAt(0)).buffer;
+function halves(text) {  // IEEE half precision -> Float32Array
+  const u = new Uint16Array(bytes(text)), out = new Float32Array(u.length);
+  for (let i = 0; i < u.length; i++) {
+    const s = u[i] & 0x8000 ? -1 : 1, e = (u[i] >> 10) & 31, f = u[i] & 1023;
+    out[i] = e === 0 ? s * f * 2 ** -24 : e === 31 ? (f ? NaN : s * Infinity) : s * (1 + f / 1024) * 2 ** (e - 15);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------------------------------------ the network
+function erf(x) {
+  const t = 1 / (1 + 0.3275911 * Math.abs(x));
+  const y = 1 - ((((1.061405429 * t - 1.453152027) * t + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * Math.exp(-x * x);
+  return x < 0 ? -y : y;
+}
+const gelu = x => 0.5 * x * (1 + erf(x / Math.SQRT2));
+
+class StepNet {
+  constructor(spec) {
+    const w = halves(spec.weights), W = spec.width, D = 2 * W, M = spec.sensors;
+    let at = 0;
+    const take = n => w.subarray(at, at += n);
+    Object.assign(this, { spec, W, D, M, C: spec.outputs });
+    this.first = [take(W * 8 * 5), take(W)];
+    this.second = [take(W * W * 4), take(W)];
+    this.muscle = take(M * W);
+    this.fuse = [take(D * D), take(D)];
+    this.blocks = spec.dilations.map(d => ({ d, line: [take(D * 5), take(D)], a: [take(D * D), take(D)], b: [take(D * D), take(D)] }));
+    this.head = [take(this.C * D), take(this.C)];
+    if (at !== w.length) throw new Error("weights do not fit the network");
+    this.reset();
+  }
+  reset() {
+    this.frames = new Float32Array(this.M * 8 * 6);   // sensors x 8 signals x (4 past + 2 new frames)
+    this.hidden = new Float32Array(this.M * this.W * 4);
+    this.past = this.blocks.map(b => ({ ring: new Float32Array(this.D * (4 * b.d + 1)), at: 0 }));
+  }
+  dense([weight, bias], x) {
+    const n = bias.length, m = x.length, out = new Float32Array(n);
+    for (let i = 0, k = 0; i < n; i++) { let s = bias[i]; for (let j = 0; j < m; j++, k++) s += weight[k] * x[j]; out[i] = s; }
+    return out;
+  }
+  // motion: two frames of (sensors x 6) in g and deg/s; worn: 1 or 0 per sensor
+  step(motion, worn) {
+    const { W, D, M, frames, hidden, spec } = this;
+    let z = new Float32Array(D);
+    for (let m = 0; m < M; m++) {
+      for (let f = 0; f < 8; f++) { const o = (m * 8 + f) * 6; frames.copyWithin(o, o + 2, o + 6); }
+      for (let t = 0; t < 2; t++) {
+        let acc = 0, gyr = 0;
+        for (let a = 0; a < 6; a++) {
+          const v = motion[t * M * 6 + m * 6 + a] * spec.sign[m][a] / (a < 3 ? 1 : spec.gyrScale);
+          frames[(m * 8 + a) * 6 + 4 + t] = v;
+          if (a < 3) acc += v * v; else gyr += v * v;
+        }
+        frames[(m * 8 + 6) * 6 + 4 + t] = Math.sqrt(acc);
+        frames[(m * 8 + 7) * 6 + 4 + t] = Math.sqrt(gyr);
+      }
+      const [w1, b1] = this.first, [w2, b2] = this.second;
+      for (let c = 0; c < W; c++) {
+        const o = (m * W + c) * 4;
+        hidden.copyWithin(o, o + 2, o + 4);
+        for (let t = 0; t < 2; t++) {
+          let s = b1[c];
+          for (let f = 0; f < 8; f++) for (let k = 0; k < 5; k++) s += w1[(c * 8 + f) * 5 + k] * frames[(m * 8 + f) * 6 + t + k];
+          hidden[o + 2 + t] = gelu(s);
+        }
+      }
+      if (!worn[m]) continue;
+      const leg = m < M / 2 ? 0 : 1;
+      let n = 0;
+      for (let q = 0; q < M; q++) if ((q < M / 2 ? 0 : 1) === leg && worn[q]) n++;
+      for (let c = 0; c < W; c++) {
+        let s = b2[c];
+        for (let i = 0; i < W; i++) for (let k = 0; k < 4; k++) s += w2[(c * W + i) * 4 + k] * hidden[(m * W + i) * 4 + k];
+        z[leg * W + c] += (gelu(s) + this.muscle[m * W + c]) / n;
+      }
+    }
+    z = this.dense(this.fuse, z).map(gelu);
+    this.blocks.forEach((block, i) => {
+      const p = this.past[i], L = 4 * block.d + 1, [w, b] = block.line, line = new Float32Array(D);
+      p.at = (p.at + 1) % L;
+      p.ring.set(z, p.at * D);
+      for (let c = 0; c < D; c++) {
+        let s = b[c];
+        for (let k = 0; k < 5; k++) s += w[c * 5 + k] * p.ring[((p.at - (4 - k) * block.d + L) % L) * D + c];
+        line[c] = s;
+      }
+      const inner = this.dense(block.b, this.dense(block.a, line).map(gelu));
+      z = z.map((v, c) => gelu(v + inner[c]));
+    });
+    const out = this.dense(this.head, z);
+    let top = -Infinity, sum = 0;
+    for (let c = 0; c < 5; c++) top = Math.max(top, out[c]);
+    for (let c = 0; c < 5; c++) sum += out[c] = Math.exp(out[c] - top);
+    for (let c = 0; c < 5; c++) out[c] /= sum;
+    return out;
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ one clip
+const net = new StepNet(DATA.net);
+const PER = DATA.msPerOutput, M = DATA.net.sensors, CONTEXT = 70;  // the network looks back 64 outputs
+const clips = DATA.clips.map(c => {
+  const code = new Int16Array(bytes(c.motion)), scale = [DATA.accCode, DATA.accCode, DATA.accCode, DATA.gyrCode, DATA.gyrCode, DATA.gyrCode];
+  const motion = Float32Array.from(code, (v, i) => v / scale[i % 6]);
+  const n = motion.length / (M * 6) / 2;
+  return { ...c, motion, n, measured: halves(c.measured), reference: halves(c.reference), out: [], worn: [], took: [] };
+});
+const state = { clip: 0, j: 0, playing: false, speed: 1, worn: [1, 1], hover: null };
+const clip = () => clips[state.clip];
+
+function compute(upTo) {
+  const c = clip();
+  while (c.out.length <= upTo && c.out.length < c.n) {
+    const j = c.out.length, t = performance.now();
+    const o = net.step(c.motion.subarray(j * 2 * M * 6, (j + 1) * 2 * M * 6), state.worn);
+    c.took.push(performance.now() - t);
+    c.out.push(o); c.worn.push(state.worn.slice());
+  }
+}
+function rewind(j) {  // continue from output j with the sensors worn now; earlier decisions stay as they were
+  const c = clip();
+  net.reset();
+  for (let k = Math.max(0, j - CONTEXT); k < j; k++) net.step(c.motion.subarray(k * 2 * M * 6, (k + 1) * 2 * M * 6), state.worn);
+  c.out.length = Math.min(c.out.length, j); c.worn.length = c.out.length;
+}
+function acts(c) {  // the same rule as stepahead.stream.activations
+  const found = [], th = DATA.threshold;
+  let current = 0, since = 0;
+  for (let i = 0; i < c.out.length; i++) {
+    const mean = new Float32Array(5), from = Math.max(0, i - 2);
+    for (let k = from; k <= i; k++) for (let q = 0; q < 5; q++) mean[q] += c.out[k][q] / (i - from + 1);
+    let best = 1;
+    for (let q = 2; q < 5; q++) if (mean[q] > mean[best]) best = q;
+    if (current && (mean[current] < th / 2 || (best !== current && mean[best] >= th))) { found.push([current, since, i]); current = 0; }
+    if (!current && mean[best] >= th) { current = best; since = i; }
+  }
+  if (current) found.push([current, since, c.out.length]);
+  return found;
+}
+const truthAt = (c, ms) => { const m = c.moves.find(m => m[0] <= ms && ms < m[1]); return m ? m[2] : c.turns.some(t => t[0] <= ms && ms < t[1]) ? -1 : 0; };
+const truthName = v => v === -1 ? "Turning" : v === 0 ? "Between steps" : NAMES[v];
+
+// ------------------------------------------------------------------------------------------------ drawing
+const SPAN = 6000, ROWS = [["shin", 0], ["shin", 1], ["truth"], ["net"], ...MUSCLES.map(m => ["muscle", ...m])];
+const HEIGHT = { shin: 62, truth: 26, net: 26, muscle: 46 }, GAP = 11, LEFT = 128, RIGHT = 10;
+let view = {};
+function draw() {
+  const c = clip(), canvas = $("plot"), dpr = window.devicePixelRatio || 1, w = canvas.clientWidth, h = canvas.clientHeight;
+  if (canvas.width !== Math.round(w * dpr) || canvas.height !== Math.round(h * dpr)) { canvas.width = Math.round(w * dpr); canvas.height = Math.round(h * dpr); }
+  const g = canvas.getContext("2d"), ink = css("--ink"), muted = css("--muted"), grid = css("--grid"), axis = css("--axis"), surface = css("--surface");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, w, h);
+  const now = (state.j + 1) * PER, t0 = now - SPAN, x = ms => LEFT + (ms - t0) / SPAN * (w - LEFT - RIGHT);
+  const font = size => `${size}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  g.textBaseline = "middle"; g.font = font(12);
+  const bottom = h - 20;
+  for (let s = Math.ceil(t0 / 1000); s * 1000 <= now; s++) if (s >= 0) {
+    g.strokeStyle = grid; g.lineWidth = 1; g.beginPath(); g.moveTo(x(s * 1000), 2); g.lineTo(x(s * 1000), bottom); g.stroke();
+    g.fillStyle = muted; g.textAlign = "center"; if (x(s * 1000) > LEFT + 8) g.fillText(`${s} s`, x(s * 1000), h - 9);
+  }
+  let y = 6;
+  const first = Math.max(0, Math.floor(t0 / PER)), last = Math.min(state.j, c.n - 1), decided = acts({ out: c.out.slice(0, state.j + 1) });
+  view = { t0, w, x, rows: [] };
+  const block = (a, b, top, height, color, text) => {
+    const l = Math.max(x(a), LEFT), r = Math.min(x(b), w - RIGHT) - 1;
+    if (r <= l) return;
+    g.fillStyle = css(color); g.beginPath(); g.roundRect(l, top, r - l, height, 4); g.fill();
+    g.font = font(12); g.textAlign = "left";
+    if (text && r - l > g.measureText(text).width + 14) { g.fillStyle = color === "--axis" || color === "--walk" ? ink : "#ffffff"; g.fillText(text, l + 7, top + height / 2 + 0.5); }
+  };
+  for (const [kind, a, b] of ROWS) {
+    const height = HEIGHT[kind];
+    g.fillStyle = muted; g.textAlign = "right"; g.font = font(12.5);
+    const name = kind === "shin" ? (a ? "Right shin rotation" : "Left shin rotation") : kind === "truth" ? "Marked movement" : kind === "net" ? "Network" : a;
+    g.fillText(name, LEFT - 12, y + height / 2);
+    g.save(); g.beginPath(); g.rect(LEFT, y - 2, w - LEFT - RIGHT, height + 4); g.clip();
+    if (kind === "shin") {
+      g.strokeStyle = axis; g.lineWidth = 1; g.beginPath(); g.moveTo(LEFT, y + height / 2); g.lineTo(w - RIGHT, y + height / 2); g.stroke();
+      g.strokeStyle = ink; g.lineWidth = 1.7; g.lineJoin = "round"; g.beginPath();
+      let pen = false;
+      const sign = a ? DATA.net.sign[M - 1][3 + DATA.axis] : 1, col = a ? M - 1 : 0;
+      for (let f = first * 2; f <= last * 2 + 1; f++) {
+        const seen = !c.worn[f >> 1] || c.worn[f >> 1][col];
+        if (!seen) { pen = false; continue; }
+        const v = c.motion[(f * M + col) * 6 + 3 + DATA.axis] * sign, py = y + height / 2 - Math.max(-1, Math.min(1, v / 420)) * height / 2, px = x((f + 1) * 10);
+        if (pen) g.lineTo(px, py); else g.moveTo(px, py);
+        pen = true;
+      }
+      g.stroke();
+    } else if (kind === "truth") {
+      for (const m of c.moves) if (m[0] < now) block(m[0], Math.min(m[1], now), y, height, COLORS[m[2]], NAMES[m[2]]);
+      for (const t of c.turns) if (t[0] < now) block(t[0], Math.min(t[1], now), y, height, "--axis", "Turning");
+    } else if (kind === "net") {
+      for (const [k, i, j] of decided) block((i + 1) * PER, Math.min((j + 1) * PER, now), y, height, COLORS[k], NAMES[k]);
+    } else {
+      const at = v => y + height - 4 - Math.max(0, Math.min(1, (v + 1.6) / 5)) * (height - 6);
+      g.fillStyle = css("--area"); g.beginPath();
+      let open = false;
+      for (let j = first; j <= last; j++) {
+        const v = c.measured[j * 8 + b];
+        if (Number.isNaN(v)) continue;
+        if (!open) { g.moveTo(x((j + 1) * PER), y + height - 2); open = true; }
+        g.lineTo(x((j + 1) * PER), at(v));
+      }
+      if (open) { g.lineTo(x((last + 1) * PER), y + height - 2); g.closePath(); g.fill(); }
+      else { g.fillStyle = muted; g.textAlign = "left"; g.fillText("electrode was unusable, estimate only", LEFT + 6, y + 8); }
+      g.strokeStyle = ink; g.lineWidth = 1.7; g.lineJoin = "round"; g.beginPath();
+      for (let j = first; j <= last; j++) { const px = x((j + 1) * PER), py = at(c.out[j][5 + b]); if (j === first) g.moveTo(px, py); else g.lineTo(px, py); }
+      g.stroke();
+    }
+    g.restore();
+    y += height + GAP;
+  }
+  if (state.hover !== null) {
+    const px = Math.max(LEFT, Math.min(w - RIGHT, state.hover)), ms = t0 + (px - LEFT) / (w - LEFT - RIGHT) * SPAN;
+    g.strokeStyle = muted; g.lineWidth = 1; g.beginPath(); g.moveTo(px, 2); g.lineTo(px, bottom); g.stroke();
+    tooltip(px, ms, c, w);
+  } else $("tip").style.display = "none";
+  panel(c, now, decided);
+}
+function tooltip(px, ms, c, w) {
+  const tip = $("tip"), j = Math.min(state.j, Math.max(0, Math.floor(ms / PER) - 1));
+  if (ms < 0) { tip.style.display = "none"; return; }
+  let best = 0; for (let q = 1; q < 5; q++) if (c.out[j][q] > c.out[j][best]) best = q;
+  tip.replaceChildren(
+    make("div", { className: "muted", textContent: `${((j + 1) * PER / 1000).toFixed(2)} s` }),
+    make("div", {}, make("strong", { textContent: truthName(truthAt(c, (j + 1) * PER - 1)) }), " marked"),
+    make("div", {}, make("strong", { textContent: `${NAMES[best]}, ${(100 * c.out[j][best]).toFixed(0)}%` }), " network"),
+    ...MUSCLES.map(([name, m]) => make("div", {}, make("strong", { className: "num", textContent: c.out[j][5 + m].toFixed(1) }),
+      ` ${name.toLowerCase()} (measured ${Number.isNaN(c.measured[j * 8 + m]) ? "none" : c.measured[j * 8 + m].toFixed(1)})`)));
+  tip.style.display = "block";
+  tip.style.top = "8px";
+  tip.style.left = px > w / 2 ? `${px - tip.offsetWidth - 14}px` : `${px + 14}px`;
+}
+
+// ------------------------------------------------------------------------------------------------ panels
+const bars = NAMES.map((name, k) => { const fill = make("div", { className: "fill" }), num = make("span", { className: "num" }); fill.style.background = `var(${COLORS[k]})`; $("bars").append(make("span", { textContent: name }), make("div", { className: "track" }, fill), num); return { fill, num }; });
+const stat = (label, value) => { const v = make("div", { className: "value", textContent: value }); $("stats").append(make("div", {}, make("div", { className: "label", textContent: label }), v)); return v; };
+stat("Weights in the network", DATA.net.parameters.toLocaleString("en-US"));
+stat("Multiplications per decision", DATA.net.work.toLocaleString("en-US"));
+const speedStat = stat("Time per decision, this browser", "–"), checkStat = stat("Largest difference to PyTorch", "–");
+
+function panel(c, now, decided) {
+  const truth = truthAt(c, now - 1), o = c.out[state.j], act = decided.find(d => d[1] <= state.j && state.j < d[2] + 0 || (d[2] === state.j + 1)), said = act ? act[0] : 0;
+  $("trueName").textContent = truthName(truth); $("trueChip").style.background = `var(${COLORS[Math.max(truth, 0)]})`;
+  $("netName").textContent = said ? NAMES[said] : "Not sure yet"; $("netChip").style.background = `var(${COLORS[said]})`;
+  if (!said && o[0] >= DATA.threshold) $("netName").textContent = "No step";
+  bars.forEach((b, k) => { b.fill.style.width = `${100 * o[k]}%`; b.num.textContent = `${(100 * o[k]).toFixed(0)}%`; });
+  $("seek").value = state.j; $("clock").textContent = `${(now / 1000).toFixed(1)} s`;
+  const took = c.took.slice().sort((a, b) => a - b);
+  if (took.length > 20) speedStat.textContent = `${took.reduce((a, b) => a + b, 0) / took.length < 0.01 ? "< 0.01" : (took.reduce((a, b) => a + b, 0) / took.length).toFixed(2)} ms`;
+  const gap = difference(c);
+  checkStat.textContent = gap === null ? "–" : gap < 0.0005 ? "< 0.0005" : gap.toFixed(4);
+  table(c, now, decided);
+}
+function difference(c) {  // only while both sensors have been worn since the start of the clip
+  if (!c.out.length || c.worn.some(w => !w.every(Boolean))) return null;
+  let gap = 0;
+  for (let j = 0; j < c.out.length; j++) for (let q = 0; q < 5; q++) gap = Math.max(gap, Math.abs(c.out[j][q] - c.reference[j * 5 + q]));
+  return gap;
+}
+let shown = "";
+const late = ms => ms < 0 ? `${-ms} ms before it` : `${ms} ms`;
+function table(c, now, decided) {
+  const steps = c.moves.filter(m => m[2] >= 2 && m[0] >= 1000 && m[1] <= now), early = 5;
+  const strong = decided.filter(d => d[0] >= 2), rows = [];
+  let hits = 0;
+  for (const [s, e, k] of steps) {
+    const a = Math.floor(s / PER) - early, b = Math.floor(e / PER), inside = strong.filter(d => d[1] < b && d[2] > a), right = inside.find(d => d[0] === k), other = inside.find(d => d[0] !== k);
+    if (right) hits++;
+    rows.push([`${(s / 1000).toFixed(1)} s`, NAMES[k], right ? `✓ ${NAMES[k]}${other ? `, but also ${NAMES[other[0]].toLowerCase()}` : ""}` : other ? `✗ ${NAMES[other[0]]}` : "✗ Nothing", right ? late(Math.round((Math.max(right[1], a) + 1) * PER - s)) : "", !!right]);
+  }
+  const alarms = strong.filter(([k, i, j]) => !c.moves.some(m => m[2] === k && Math.floor(m[0] / PER) - 15 < j && Math.floor(m[1] / PER) + 15 > i)).length;
+  const key = JSON.stringify([rows, alarms]);
+  if (key === shown) return;
+  shown = key;
+  $("rows").replaceChildren(...(rows.length ? rows.map(r => make("tr", {}, make("td", { className: "num", textContent: r[0] }), make("td", { textContent: r[1] }), make("td", { className: r[4] ? "good" : "bad", textContent: r[2] }), make("td", { className: "num", textContent: r[3] })))
+    : [make("tr", {}, make("td", { colSpan: 4, className: "muted", textContent: "None so far." }))]));
+  $("summary").textContent = `So far in this clip: ${hits} of ${steps.length} recognized, ${alarms} false alarm${alarms === 1 ? "" : "s"}. The network commits when it is ${100 * DATA.threshold}% sure.`;
+}
+
+// ------------------------------------------------------------------------------------------------ controls
+function choose(id, options, pick, chosen) {
+  const buttons = options.map(([text, value], i) => { const b = make("button", { type: "button", textContent: text }); b.setAttribute("aria-pressed", i === chosen); b.onclick = () => { buttons.forEach(o => o.setAttribute("aria-pressed", o === b)); pick(value); }; return b; });
+  $(id).append(...buttons);
+}
+function go(j) { const c = clip(); state.j = Math.max(0, Math.min(c.n - 1, j)); compute(state.j); draw(); }
+function openClip(i) {
+  state.clip = i; const c = clip(); c.out = []; c.worn = []; c.took = []; net.reset(); shown = "";
+  $("seek").max = c.n - 1; go(DATA.lead * 1000 / PER);
+}
+function setPlaying(on) { state.playing = on; $("play").textContent = on ? "Pause" : "Play"; if (on) { last = null; if (state.j >= clip().n - 1) openClip(state.clip); requestAnimationFrame(frame); } }
+let last = null, debt = 0;
+function frame(t) {
+  if (!state.playing) return;
+  if (last !== null) { debt += Math.min(t - last, 100) * state.speed; const n = Math.floor(debt / PER); if (n) { debt -= n * PER; go(state.j + n); } }
+  last = t;
+  if (state.j >= clip().n - 1) setPlaying(false); else requestAnimationFrame(frame);
+}
+$("play").onclick = () => setPlaying(!state.playing);
+choose("clips", clips.map((c, i) => [c.name, i]), openClip, 0);
+choose("speeds", [["½×", 0.5], ["1×", 1], ["2×", 2]], v => { state.speed = v; }, 1);
+choose("straps", [["Both sensors", [1, 1]], ["Left only", [1, 0]], ["Right only", [0, 1]]], v => { state.worn = v; rewind(state.j + 1); draw(); }, 0);
+$("seek").oninput = e => go(+e.target.value);
+$("plot").onpointermove = e => { state.hover = e.offsetX; if (!state.playing) draw(); };
+$("plot").onpointerleave = () => { state.hover = null; if (!state.playing) draw(); };
+window.addEventListener("resize", draw);
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", draw);
+document.addEventListener("keydown", e => { if (e.code === "Space" && !["BUTTON", "INPUT"].includes(document.activeElement.tagName)) { e.preventDefault(); setPlaying(!state.playing); } });
+
+// ------------------------------------------------------------------------------------------------ text
+const who = DATA.person, days = `${who.days} day${+who.days === 1 ? "" : "s"}`;
+$("intro").textContent = `This is a real recording of a stroke patient${who.design ? "" : " the network has never seen"}, ${days} after the stroke. Every 20 milliseconds the network below gets two new readings from a motion sensor on each shin and decides which step is happening. It also estimates what the leg muscles are doing, without any muscle electrodes. Nothing is prerecorded except the sensor signals: the network runs on your device while you watch.`;
+if (!who.id.startsWith("sub-st")) $("intro").textContent = $("intro").textContent.replace("a stroke patient", "a healthy adult").replace(`, ${days} after the stroke`, "");
+$("design").hidden = !who.design;
+$("legend").append(...[1, 2, 3, 4].map(k => { const s = make("span", { className: "swatch" }); s.style.background = `var(${COLORS[k]})`; return make("span", {}, s, NAMES[k]); }),
+  (() => { const s = make("span", { className: "swatch" }); s.style.background = "var(--area)"; return make("span", {}, s, "Muscle activity measured by electrodes"); })(),
+  (() => { const s = make("span", { className: "swatch" }); s.style.cssText = "background:var(--ink);height:2px"; return make("span", {}, s, "Estimated by the network from motion"); })());
+$("about").append(make("p", { textContent: `How this patient was chosen: not by hand. ${who.id} has the median detection rate of the ${who.patients} patients in the test (${(100 * who.detected).toFixed(0)}% of obstacles and steps detected, ${who.alarms.toFixed(1)} false alarms per minute over the whole recording). Leg function: Fugl-Meyer ${who.leg} of 34, weaker side: ${who.affected}.` }),
+  make("p", { textContent: "Marked movements and muscle activity were never shown to the network here; they are drawn for comparison. This is a research demo, not a medical device." }),
+  make("p", {}, "Recording: public, de-identified multimodal EEG-EMG-IMU dataset of lower-limb locomotion in stroke patients and healthy adults, CC BY 4.0, ", make("a", { href: `https://doi.org/${DATA.doi}`, textContent: `doi:${DATA.doi}` }), ". Changes: two of eight sensors, low-pass filtered, 100 readings per second, three clips."));
+
+const ask = new URLSearchParams(location.hash.slice(1));  // e.g. #clip=1&t=12 opens a fixed moment
+if (ask.has("clip")) $("clips").children[+ask.get("clip")].click(); else openClip(0);
+if (ask.has("t")) go(Math.round(+ask.get("t") * 1000 / PER));
+document.body.dataset.ready = JSON.stringify({ difference: difference(clip()), outputs: clip().out.length });
+</script>
+</body>
+</html>

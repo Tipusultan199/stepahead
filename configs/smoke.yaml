@@ -1,0 +1,10 @@
+# Two minutes on a laptop CPU: checks that every network trains, predicts and is scored. The numbers mean nothing.
+name: smoke
+folds: 2
+seeds: 1
+inner_folds: 2
+personal_shots: [1, 2]
+personal_steps: 3
+stream_steps: 6
+baseline_windows: [500, 1250]
+recipe: {steps: 6, batch: 32, width: 8}

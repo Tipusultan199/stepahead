@@ -1,0 +1,41 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "stepahead"
+version = "0.1.0"
+description = "Early movement recognition for stroke patients from two shin-worn sensors, trained with EEG, EMG and motion data"
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+authors = [{ name = "Tipu Sultan" }]
+dependencies = [
+  "numpy>=1.26", "scipy>=1.11", "pandas>=2.1", "scikit-learn>=1.4", "matplotlib>=3.8", "PyYAML>=6", "torch>=2.2",
+]
+
+[project.optional-dependencies]
+eeg = ["mne>=1.8", "mne-icalabel>=0.7", "onnxruntime>=1.18"]
+export = ["onnx>=1.16", "onnxruntime>=1.18", "onnxscript>=0.1"]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+stepahead = "stepahead.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]
+ignore = ["E501", "E702", "E741"]
+
+[tool.setuptools.package-data]
+stepahead = ["*.html"]

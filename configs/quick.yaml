@@ -1,0 +1,7 @@
+# A first look on the GPU before the full run (roughly a tenth of the work): all people, fewer folds, one seed.
+name: quick
+folds: 5
+seeds: 1
+inner_folds: 3
+stream_steps: 1200
+recipe: {steps: 600}

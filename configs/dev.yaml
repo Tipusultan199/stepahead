@@ -1,0 +1,9 @@
+# Design work on the 12 development people only, small enough for a laptop CPU. Not a result.
+name: dev
+evaluate: dev
+folds: 4
+seeds: 1
+inner_folds: 3
+stream_steps: 350
+personal_steps: 40
+recipe: {steps: 250, batch: 128, width: 24}

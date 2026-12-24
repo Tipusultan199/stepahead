@@ -1,0 +1,8 @@
+# The study. Settled before any of the 58 held-out people were looked at; see docs/ANALYSIS_PLAN.md.
+name: main
+folds: 10
+seeds: 3
+inner_folds: 4
+stream_steps: 2500
+personal_steps: 60
+recipe: {steps: 1200, batch: 256, width: 48}

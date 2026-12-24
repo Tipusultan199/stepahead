@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: If you use this code, please cite it, and please cite the dataset it is built on.
+title: "StepAhead: early movement recognition for stroke patients from two shin sensors"
+type: software
+authors:
+  - given-names: Tipu
+    family-names: Sultan
+license: MIT
+version: 0.1.0
+date-released: 2026-12-24
+references:
+  - type: data
+    title: A multimodal EEG–EMG–IMU dataset of lower-limb locomotion in stroke patients and healthy adults
+    doi: 10.6084/m9.figshare.32002830.v1
+    authors:
+      - name: The dataset authors, as listed on the Figshare record
