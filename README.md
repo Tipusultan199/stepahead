@@ -1,6 +1,6 @@
 # StepAhead
 
-**Can two small motion sensors on the shins tell what a stroke patient is about to do, while the foot is still in the air?**
+**Can two small motion sensors on the shins tell which step a stroke patient is taking, before the step is over?**
 
 StepAhead recognizes a walking step, an obstacle, a step up and a step down within fractions of a second after the foot leaves the ground. It works for people it has never seen, without calibration. It learns from a rich lab recording (59 EEG electrodes, 8 muscle sensors, 8 motion sensors) and then runs on two motion sensors and 100,000 weights.
 

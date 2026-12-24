@@ -41,7 +41,7 @@ These results are shown with intervals and without claims of significance:
 
 - accuracy at 100, 250, 500, 750, 1,000 and 1,240 ms, and the full curve;
 - every sensor set; "two sensors are as good as eight" is only said if the lower end of the interval of the difference is above −3 points;
-- deciding as soon as the network is sure enough: accuracy against time;
+- deciding as soon as the network is sure enough: accuracy against time, and how often the decision comes before the end mark of the movement;
 - one strap lost, or only one strap worn, on the weaker or the stronger leg;
 - 1, 3 or 5 examples of each movement from the new person;
 - training on healthy adults only, or on patients only;

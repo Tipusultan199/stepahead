@@ -387,7 +387,8 @@ def write_results(s: dict, a: dict, run: Path, extra: dict) -> None:
           "", picture("time_curve", "Accuracy over time for motion, muscle and EEG")]
     p = {f"{x['threshold']:g}": x for x in s["commit"]["points"]}["0.8"]
     t += [f"Deciding as soon as the model is 80% sure: median {p['median_ms']['all'][0]:.0f} ms after foot lift, balanced accuracy {_ci(p['accuracy']['all'])} "
-          f"(patients: {p['median_ms']['stroke'][0]:.0f} ms, {_ci(p['accuracy']['stroke'])}).", "", picture("commit", "Accuracy against decision time")]
+          f"(patients: {p['median_ms']['stroke'][0]:.0f} ms, {_ci(p['accuracy']['stroke'])}). "
+          f"In {_ci(p['before_end']['all'])} of the movements this is before the mark that ends the movement.", "", picture("commit", "Accuracy against decision time")]
     rows = [[d["title"], *(_ci(d[key][g]) for g in groups)] for n, d in m.items() if n != "one_strap"]
     rows += [[f"Authors' method, re-created: {RECIPE[n]}", *(_ci(s["recipe"][n][key][g]) for g in groups)] for n in RECIPE if n in s["recipe"]]
     t += [f"## Every model, {KEY_MS / 1000:g} s after foot lift", "", _table(["Model", *(label[g] for g in groups)], rows), "",

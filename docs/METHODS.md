@@ -8,7 +8,7 @@ Public dataset: *A multimodal EEG–EMG–IMU dataset of lower-limb locomotion i
 
 - 40 people 1 to 13 days after an ischemic stroke, and 30 healthy adults. Everyone walked, stepped over obstacles, and stepped up and down a box.
 - 59 EEG electrodes, 8 EMG channels and 8 motion sensors (acceleration, angular velocity, magnetic field), all at 1,000 Hz. The EMG and motion sensors sit on the same four muscles of each lower leg.
-- The dataset authors marked the start and end of each movement. The start is the moment the foot leaves the ground.
+- The dataset authors marked the start and end of each movement. The start is the moment the foot leaves the ground. The dataset does not say what exactly the end mark stands for, so no accuracy depends on it, except the scoring of continuous mode.
 
 The code reads the recordings straight from the downloaded ZIP.
 

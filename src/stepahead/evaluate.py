@@ -3,13 +3,14 @@
 from __future__ import annotations
 
 import json
+import warnings
 from pathlib import Path
 
 import numpy as np
 from scipy.stats import spearmanr, wilcoxon
 
 from .audit import balanced_accuracy
-from .constants import CLASSES
+from .constants import CLASSES, FS_RAW
 from .data import OUTPUT_MS, frame_of, read_participants
 from .stream import THRESHOLDS, score_stream
 from .variants import BEFORE, MOVEMENT, MUSCLE
@@ -22,6 +23,13 @@ HYPOTHESES = (
     ("H2", "shin_muscle", "shin_muscle_shuffled", "Does learning from real muscle activity help the motion-only model?"),
     ("H3", "shin_kd_full", "shin_kd_shuffled", "Does real EEG in the teacher help the motion-only model?"),
 )
+
+
+def mean_of_known(values, axis: int | None = None) -> np.ndarray:
+    """Mean without the missing values; missing where there are none (without NumPy's warning about it)."""
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)
+        return np.nanmean(values, axis=axis)
 
 
 def boot(values: np.ndarray, seed: int = 0, n: int = 10000) -> list[float]:
@@ -160,21 +168,33 @@ def confusion(r: Results, name: str, ms: int) -> dict:
     return {"classes": list(CLASSES), "ms": ms, **out}
 
 
-def commit_policy(r: Results, name: str = "shin_imu") -> dict:
-    """Decide as soon as the network is sure enough: accuracy against how long that takes."""
+def all_movements(r: Results, cache: str | Path) -> dict[str, np.ndarray]:
+    """Class, person and length (ms between the start and end marks) of every movement, numbered as in the predictions."""
+    parts = []
+    for i, s in enumerate(r.subjects):
+        with np.load(Path(cache) / f"{s}.npz") as d:
+            parts.append((d["ev_label"], np.full(len(d["ev_label"]), i), (d["ev_end"] - d["ev_start"]) * 1000 // FS_RAW))
+    return {k: np.concatenate(x) for k, x in zip(("label", "person", "ms"), zip(*parts, strict=True), strict=True)}
+
+
+def commit_policy(r: Results, moves: dict[str, np.ndarray], name: str = "shin_imu") -> dict:
+    """Decide as soon as the network is sure enough: accuracy against how long that takes, and how often it is before the end mark."""
     out = []
     n_out = None
     for threshold in (0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 0.95):
-        when, right = [], []
+        when, right, early = [], [], []
         for d in r.by_seed(name).values():
             prob = softmax(d["x"])
             n_out = prob.shape[1]
             sure = prob.max(-1) >= threshold
             first = np.where(sure.any(1), sure.argmax(1), n_out - 1)
             guess = prob[np.arange(len(prob)), first].argmax(-1)
-            when.append([np.median((first[d["person"] == p] + 1) * OUTPUT_MS) for p in r.people])
+            ms = (first + 1) * OUTPUT_MS
+            when.append([np.median(ms[d["person"] == p]) for p in r.people])
+            early.append([np.mean((ms < moves["ms"][d["event"]])[d["person"] == p]) for p in r.people])
             right.append([balanced_accuracy(d["label"][d["person"] == p], guess[d["person"] == p]) for p in r.people])
-        out.append({"threshold": threshold, "median_ms": r.split(np.mean(when, 0)), "accuracy": r.split(np.mean(right, 0))})
+        out.append({"threshold": threshold, "median_ms": r.split(np.mean(when, 0)), "accuracy": r.split(np.mean(right, 0)),
+                    "before_end": r.split(np.mean(early, 0))})
     return {"points": out}
 
 
@@ -207,18 +227,13 @@ def straps(r: Results) -> dict:
     return out
 
 
-def personal(r: Results, cache: str | Path) -> dict:
+def personal(r: Results, moves: dict[str, np.ndarray]) -> dict:
     """Accuracy after fine-tuning on 0, 1, 3 or 5 movements of each kind from the new person (always the same test movements)."""
-    parts = []
-    for s in r.subjects:
-        with np.load(Path(cache) / f"{s}.npz") as d:
-            parts.append(d["ev_label"])
-    label, person = np.concatenate(parts), np.concatenate([np.full(len(x), i) for i, x in enumerate(parts)])
     out = {}
     for shots in range(20):
         rows = []
         for d in r.by_seed("shin_imu", f"personal_{shots}", "personal_event").values():
-            guess, y, p = d["x"][:, frame_of(KEY_MS)].argmax(-1), label[d["event"]], person[d["event"]]
+            guess, y, p = d["x"][:, frame_of(KEY_MS)].argmax(-1), moves["label"][d["event"]], moves["person"][d["event"]]
             rows.append([balanced_accuracy(y[p == q], guess[p == q]) if (p == q).any() else np.nan for q in r.people])
         if rows:
             out[str(shots)] = r.split(np.mean(rows, 0))
@@ -237,8 +252,8 @@ def before(r: Results) -> dict:
             guess = d["x"].argmax(-1)
             rows.append([[balanced_accuracy(d["label"][m], guess[m, j]) if len(np.unique(d["label"][m])) == 2 else np.nan
                           for m in (d["person"] == p for p in r.people)] for j in range(n)])
-        table = np.nanmean(rows, axis=0)
-        out[v.name] = {"title": v.title, "ms": ms, "curve": np.nanmean(table, axis=1).tolist(), "at_lift": r.split(table[-1])}
+        table = mean_of_known(rows, axis=0)
+        out[v.name] = {"title": v.title, "ms": ms, "curve": mean_of_known(table, axis=1).tolist(), "at_lift": r.split(table[-1])}
     return out
 
 
@@ -261,9 +276,9 @@ def muscle(r: Results) -> dict:
         table = {}
         for key, rows in scores.items():
             table[key] = np.array([np.mean([row for _, q, row in rows if q == p], axis=0) for p in r.people])  # person x muscle
-        out[v.name] = {"title": v.title, "muscles": {k: np.nanmean(t, axis=0).round(4).tolist() for k, t in table.items()},
-                       **{k: r.split(np.nanmean(t, axis=1)) for k, t in table.items()},
-                       "gain": paired(np.nanmean(table["model"], 1), np.nanmean(table["template"], 1))}
+        out[v.name] = {"title": v.title, "muscles": {k: mean_of_known(t, axis=0).round(4).tolist() for k, t in table.items()},
+                       **{k: r.split(mean_of_known(t, axis=1)) for k, t in table.items()},
+                       "gain": paired(mean_of_known(table["model"], 1), mean_of_known(table["template"], 1))}
     return out
 
 
@@ -281,7 +296,7 @@ def stream(r: Results, cache: str | Path) -> dict:
                     rows[t].setdefault(r.subjects.index(name), []).append(score_stream(prob, raw, t))
     out = {}
     for t, people in rows.items():
-        out[str(t)] = {k: r.split(np.array([np.nanmean([x[k] for x in people[p]]) for p in r.people]))
+        out[str(t)] = {k: r.split(np.array([mean_of_known([x[k] for x in people[p]]) for p in r.people]))
                        for k in ("detected", "wrong", "delay_ms", "false_per_min")}
     return out
 
@@ -311,12 +326,13 @@ def eeg_cleaning(r: Results, cache: str | Path) -> str:
 
 def evaluate(run: str, cache: str) -> dict:
     r = Results(run, cache)
+    moves = all_movements(r, cache)
     summary: dict = {
         "people": len(r.people), "stroke": int(r.stroke.sum()), "healthy": int((~r.stroke).sum()),
         "subjects": [r.subjects[p] for p in r.people], "seeds": len(r.by_seed("shin_imu")), "key_ms": KEY_MS,
         "movement": movement_table(r), "recipe": recipe_table(r), "curves": curves(r),
-        "confusion": confusion(r, "shin_imu", KEY_MS), "commit": commit_policy(r), "calibration": calibration(r),
-        "straps": straps(r), "personal": personal(r, cache), "before": before(r), "muscle": muscle(r),
+        "confusion": confusion(r, "shin_imu", KEY_MS), "commit": commit_policy(r, moves), "calibration": calibration(r),
+        "straps": straps(r), "personal": personal(r, moves), "before": before(r), "muscle": muscle(r),
         "stream": stream(r, cache), "clinical": clinical(r), "eeg_cleaning": eeg_cleaning(r, cache),
     }
     tests = []
