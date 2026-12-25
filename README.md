@@ -1,8 +1,16 @@
 # StepAhead
 
+[![tests](https://github.com/Tipusultan199/stepahead/actions/workflows/ci.yml/badge.svg)](https://github.com/Tipusultan199/stepahead/actions/workflows/ci.yml)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+
 **Two small motion sensors on the shins can tell which step a stroke patient is taking, before the step is over.**
 
 StepAhead recognizes a walking step, an obstacle, a step up and a step down within fractions of a second after the foot leaves the ground. It works for people it has never seen, without calibration, with 100,000 weights.
+
+![Moving picture of the demo: the movement marked by the researchers, what the network says, the two motion signals and four muscles](docs/demo.gif)
+
+*Eight seconds of the [demo](#try-it) at real speed: a stroke patient the network never saw. The bars show the movement marked by the researchers and, below it, what the network says from the two shin sensors. The lower rows show muscle activity, measured by electrodes (gray) and estimated from motion alone (line). This patient has the median detection rate of all test patients. Over their whole recording there are also 1.8 false alarms per minute.*
 
 ## Results
 
@@ -86,9 +94,32 @@ The muscle work above is about hands and wrists, mostly of healthy people. This 
 
 **The demo.** The study writes `results/main/demo.html`, one file. The network runs in it live, in plain JavaScript, on the recording of a patient it never saw. You can take a sensor off and see what happens. The patient is the one with the median result, not the best one.
 
-**The code, on made-up data** (a few minutes on a laptop, no download):
+**The trained network** is one file, [docs/results/stepahead.onnx](docs/results/stepahead.onnx) (410 kB). It takes two new readings from each shin sensor every 20 ms and carries its own memory of the past:
+
+```python
+import numpy as np
+import onnxruntime as ort
+
+net = ort.InferenceSession("docs/results/stepahead.onnx")
+worn = np.ones((1, 2), np.float32)  # left and right shin; 0 for a sensor that is not worn
+state = np.zeros((1, 6048), np.float32)  # what the network remembers, empty at the start
+
+for _ in range(50):  # one second
+    # shins x channels x readings, the older reading first
+    # channels: acceleration x, y, z in g, then rotation x, y, z in degrees per second
+    motion = np.zeros((1, 2, 6, 2), np.float32)  # put the sensor readings here
+    movement, muscles, state = net.run(None, {"motion": motion, "worn": worn, "state": state})
+
+print(movement.round(2))  # probability of: no step, walking step, obstacle, step up, step down
+```
+
+The readings come at 100 Hz after a 30 Hz low-pass filter, in the sensor axes of the dataset.
+
+**The code, on made-up data** (a few minutes on a laptop, without the dataset):
 
 ```bash
+git clone https://github.com/Tipusultan199/stepahead
+cd stepahead
 python -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
 pip install -e ".[export,dev]"
 pytest
@@ -120,4 +151,8 @@ One hospital, one sensor system, one indoor course, and patients who could alrea
 
 ## Data, license, citation
 
-The recordings are from *A multimodal EEG–EMG–IMU dataset of lower-limb locomotion in stroke patients and healthy adults*, [doi:10.6084/m9.figshare.32002830.v1](https://doi.org/10.6084/m9.figshare.32002830.v1), CC BY 4.0. They are not part of this repository. The code is under the MIT license; see [CITATION.cff](CITATION.cff).
+The recordings are from *A multimodal EEG–EMG–IMU dataset of lower-limb locomotion in stroke patients and healthy adults*, [doi:10.6084/m9.figshare.32002830.v1](https://doi.org/10.6084/m9.figshare.32002830.v1), CC BY 4.0. The recordings are not part of this repository; the moving picture at the top shows eight seconds of one of them. The code is under the MIT license; see [CITATION.cff](CITATION.cff).
+
+---
+
+Author: Tipu Sultan ([website](https://tipusultan199.github.io))

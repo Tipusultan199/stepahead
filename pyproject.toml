@@ -18,7 +18,10 @@ dependencies = [
 [project.optional-dependencies]
 eeg = ["mne>=1.8", "mne-icalabel>=0.7", "onnxruntime>=1.18"]
 export = ["onnx>=1.16", "onnxruntime>=1.18", "onnxscript>=0.1"]
-dev = ["pytest>=8", "ruff>=0.6"]
+dev = ["pytest>=8", "ruff==0.17.7"]
+
+[project.urls]
+Repository = "https://github.com/Tipusultan199/stepahead"
 
 [project.scripts]
 stepahead = "stepahead.cli:main"

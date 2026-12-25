@@ -12,7 +12,7 @@ BYTES=7088449836
 MD5=07635ec4d9a2aed1cbf2c403b8838f51
 mkdir -p data
 
-# already downloaded next to the project (for example in ~/Medical/data)? then use that copy
+# already downloaded next to the project (in ../data)? then use that copy
 if [ ! -e "data/$FILE" ] && [ -f "../data/$FILE" ]; then
     ln -s "../../data/$FILE" "data/$FILE"
     echo "using $(realpath "../data/$FILE")"

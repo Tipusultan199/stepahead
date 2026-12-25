@@ -7,6 +7,8 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from stepahead.demo import THRESHOLD, median_patient
+
 ROOT = Path(__file__).resolve().parents[1]
 RESULTS = ROOT / "docs/results"
 pytestmark = pytest.mark.skipif(not (RESULTS / "summary.json").exists(), reason="the results of the main run are not in this copy")
@@ -68,6 +70,22 @@ def test_the_other_numbers(summary, readme):
     score, row = np.array(summary["movement"]["shin_imu"]["500"]["per_person"]), _line(readme, "Some people.")
     assert f"{(score < 0.8).sum()} of the {len(score)} are below 80%" in row and f"one patient is at {100 * score.min():.0f}%" in row and (score < 0.6).sum() == 1
     assert f"reaches {100 * summary['straps']['one_strap']['either']['all'][0]:.0f}%" in _line(readme, "One sensor.")
+
+
+def test_the_moving_picture(summary, readme):
+    d, patient = summary["stream"][str(THRESHOLD)], summary["subjects"].index(median_patient(summary))
+    assert f"also {d['false_per_min']['per_person'][patient]:.1f} false alarms per minute" in _line(readme, "median detection rate")
+    assert (ROOT / "docs/demo.gif").exists()
+
+
+def test_the_example_runs(monkeypatch):
+    pytest.importorskip("onnxruntime")
+    code = re.search(r"```python\n(.*?)```", (ROOT / "README.md").read_text(encoding="utf-8"), re.S).group(1)
+    monkeypatch.chdir(ROOT)
+    found = {}
+    exec(code, found)
+    assert found["movement"].shape == (1, 5) and np.isclose(found["movement"].sum(), 1) and found["muscles"].shape == (1, 8)
+    assert np.abs(found["state"]).max() > 0  # it remembers something
 
 
 def test_the_shortcut_note(summary, readme):
