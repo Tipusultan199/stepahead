@@ -1,10 +1,48 @@
 # StepAhead
 
-**Can two small motion sensors on the shins tell which step a stroke patient is taking, before the step is over?**
+**Two small motion sensors on the shins can tell which step a stroke patient is taking, before the step is over.**
 
-StepAhead recognizes a walking step, an obstacle, a step up and a step down within fractions of a second after the foot leaves the ground. It works for people it has never seen, without calibration. It learns from a rich lab recording (59 EEG electrodes, 8 muscle sensors, 8 motion sensors) and then runs on two motion sensors and 100,000 weights.
+StepAhead recognizes a walking step, an obstacle, a step up and a step down within fractions of a second after the foot leaves the ground. It works for people it has never seen, without calibration, with 100,000 weights.
 
-> **Status:** the code is complete and tested. The main run on 58 held-out people has not finished, so this page has no results yet. They will be copied from the generated `results/main/RESULTS.md`.
+## Results
+
+Tested on 58 people the network never saw: 34 patients in the first two weeks after a stroke and 24 healthy adults. This is half a second after the foot leaves the ground; guessing gives 25%.
+
+| Balanced accuracy, 4 movements (95% interval) | Everyone | Stroke patients |
+|---|---:|---:|
+| **StepAhead, 2 shin motion sensors** | **91.7%** (89.2 to 93.8) | **89.4%** (85.7 to 92.7) |
+| The dataset authors' method, re-created, same 2 sensors | 84.7% (81.8 to 87.1) | 82.4% (77.7 to 86.5) |
+| StepAhead, 8 motion sensors | 91.9% (89.5 to 93.9) | 89.6% (86.1 to 92.8) |
+| StepAhead, 8 muscle sensors only | 72.2% (69.1 to 75.3) | 69.3% (64.6 to 73.7) |
+| StepAhead, 59 EEG electrodes only | 35.8% (34.4 to 37.2) | 36.1% (34.3 to 38.0) |
+
+> Everyone in this dataset did the tasks in the same order, and the motion signals hold a small trace of it: from a turn, the task block can be guessed in 40% of cases, where chance is 33%. The accuracies may partly reflect this. A model that knew only this would reach about 30%. See the [shortcut check](docs/results/RESULTS.md#shortcut-check).
+
+![Accuracy over time after foot lift, for motion, muscle and EEG signals](docs/results/figures/time_curve.png)
+
+**Four questions were fixed before the test.** Two answers are yes, two are no.
+
+| Question | Answer |
+|---|---|
+| Is it better than the dataset authors' method on the same two sensors? | **Yes.** +7.0 points (5.4 to 8.6), better for 53 of 58 people |
+| Does learning from muscle signals help the two-sensor network? | **No clear difference.** +0.1 points (−0.2 to +0.4) |
+| Does EEG in a teacher network help it? | **No clear difference.** −0.2 points (−0.5 to +0.2) |
+| Can two motion sensors estimate the activity of eight leg muscles? | **Yes.** Correlation 0.65, against 0.49 for the average curve of the true movement; better for all 58 people |
+
+**Also worth knowing**
+
+- Two sensors are as good as eight: −0.2 points (−1.1 to +0.7).
+- EEG did not help anywhere. With all sensors worn, real EEG was even worse than shuffled EEG: −1.7 points (−2.5 to −1.0).
+- When the network may decide as soon as it is 80% sure, it does so 0.19 s after foot lift (median) and is right 87.6% of the time.
+- One decision takes 0.09 ms on one CPU core with ONNX Runtime. It makes one every 20 ms.
+
+**Not solved yet**
+
+- *Continuous use.* In whole recordings it detects 98% of obstacles and steps, but it also announces a wrong movement during 10% of them and gives 1.4 false alarms per minute.
+- *Some people.* 7 of the 58 are below 80%, and one patient is at 51%.
+- *One sensor.* With a single strap it reaches 82%.
+
+All tables, figures and intervals: [docs/results/RESULTS.md](docs/results/RESULTS.md).
 
 ## Why this problem
 
@@ -19,16 +57,16 @@ A useful device has to pass a harder test:
 
 ## How it works
 
-**Train with everything, wear almost nothing.** The project measures what each rich signal is worth, and whether a two-sensor model can learn from signals it will never have.
+**Record everything, wear almost nothing.** The dataset has 59 EEG electrodes, 8 muscle sensors and 8 motion sensors. The project measures what each of them is worth, and whether a two-sensor network can learn from signals it will never have.
 
 | Question | How it is answered |
 |---|---|
 | How early can the movement be recognized? | a causal network with a new decision every 20 ms |
 | Which sensors are really needed? | the same network with 8 sensor sets, from one motion sensor to everything |
-| Does learning from muscle and brain signals help the two-sensor model? | teacher networks and muscle prediction, each with a shuffled-signal control |
+| Does learning from muscle and brain signals help the two-sensor network? | teacher networks and muscle prediction, each with a shuffled-signal control |
 | Can motion replace muscle electrodes? | the activity of 8 muscles estimated from 2 motion sensors |
 | Does it hold up in continuous use? | whole recordings, with false alarms per minute |
-| Could the model be cheating? | a test for clock and session shortcuts in the data |
+| Could the network be cheating? | tests for clock and session shortcuts, in the data and in the trained networks |
 
 Every decision about the method was made on 12 people. The other 58 are only used for the final test, and the [questions, the main outcome and the statistics](docs/ANALYSIS_PLAN.md) were written down before that test. Details are in [docs/METHODS.md](docs/METHODS.md).
 
@@ -39,14 +77,14 @@ Wearable teams work on the same three difficulties. This project is independent 
 | Difficulty | Example from industry | Here |
 |---|---|---|
 | Work for a new person without calibration | Meta's wrist EMG interface ([Nature, 2025](https://www.nature.com/articles/s41586-025-09255-w)) | every number is from people the model never saw |
-| Learn from a rich sensor, ship a cheap one | Apple's accelerometer models trained with optical heart signals ([2024](https://arxiv.org/abs/2412.11276)) and EMG models trained with hand poses ([ICLR 2026](https://machinelearning.apple.com/research/embridge)) | EEG and EMG are used in training only |
+| Learn from a rich sensor, ship a cheap one | Apple's accelerometer models trained with optical heart signals ([2024](https://arxiv.org/abs/2412.11276)) and EMG models trained with hand poses ([ICLR 2026](https://machinelearning.apple.com/research/embridge)) | tested with shuffled controls: it did not improve recognition, but motion sensors can learn to estimate muscle activity |
 | Small enough for the device | Meta's distilled EMG models ([2025](https://arxiv.org/abs/2507.22094)), Microsoft's compact EEG codes ([2026](https://arxiv.org/abs/2610.29320)) | 100,000 weights, runs live in a browser |
 
 The muscle work above is about hands and wrists, mostly of healthy people. This project is about the legs of people in the first two weeks after a stroke.
 
 ## Try it
 
-**The demo.** `results/<name>/demo.html` is one file. The network runs in it live, in plain JavaScript, on the recording of a patient it never saw. You can take a sensor off and see what happens. The patient is the one with the median result, not the best one.
+**The demo.** The study writes `results/main/demo.html`, one file. The network runs in it live, in plain JavaScript, on the recording of a patient it never saw. You can take a sensor off and see what happens. The patient is the one with the median result, not the best one.
 
 **The code, on made-up data** (a few minutes on a laptop, no download):
 
@@ -70,10 +108,11 @@ bash hpc/run_here.sh          # or: sbatch hpc/run.sbatch
 |---|---|
 | `src/stepahead/prepare.py`, `bdf.py`, `signals.py`, `eeg.py` | raw recordings to causal 100 Hz frames |
 | `model.py`, `train.py`, `variants.py`, `experiment.py` | the network, the training, the 24 compared versions, cross-validation |
-| `baselines.py`, `audit.py` | the dataset authors' method, and the search for shortcuts |
+| `baselines.py`, `audit.py`, `clock.py` | the dataset authors' method, and the search for shortcuts |
 | `stream.py`, `deploy.py`, `demo.py` | continuous use, the device version (ONNX), the browser demo |
 | `evaluate.py`, `report.py` | statistics per person, figures, `RESULTS.md` |
 | `tests/` | among others: no use of future samples, no training on test people |
+| `docs/results/` | the results of the main run |
 
 ## Limits
 

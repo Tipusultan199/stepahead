@@ -24,17 +24,19 @@ NICE = {"walk": "Walking step", "obstacle": "Obstacle", "ascent": "Step up", "de
 SHORT = ("shin (TA)", "outer calf (LG)", "inner calf (MG)", "deep calf (SO)")
 RECIPE = {"emg": "8 muscle sensors (band-passed EMG)", "env": "8 muscle sensors (envelope)", "imu": "8 motion sensors", "imu+mag": "8 motion sensors with magnetometer",
           "mag": "8 magnetometers", "shin imu": "2 shin motion sensors", "shin imu+env": "2 shin sensors, motion + muscle", "eeg": "59 EEG electrodes"}
+TURNS = {"imu": "Motion", "mag": "Magnetometer", "emg": "Muscle", "env": "Muscle envelope", "eeg": "EEG"}
 SENSOR_ROWS = ("shin_imu", "one_strap", "all_imu", "shin_imu_emg", "all_imu_emg", "all_emg", "eeg", "full", "full_shuffled")
 
 
 def _style() -> None:
     installed = {f.name for f in font_manager.fontManager.ttflist}
     font = next((f for f in ("Segoe UI", "Helvetica Neue", "Arial", "Liberation Sans", "DejaVu Sans") if f in installed), "sans-serif")
+    strong = "semibold" if font in ("Segoe UI", "Helvetica Neue") else "bold"  # the other fonts have no semibold
     plt.rcParams.update({
-        "font.family": font, "font.size": 10, "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED,
+        "figure.titleweight": strong, "font.family": font, "font.size": 10, "text.color": INK, "axes.labelcolor": MUTED, "xtick.color": MUTED, "ytick.color": MUTED,
         "axes.edgecolor": AXIS, "axes.linewidth": 0.8, "axes.spines.top": False, "axes.spines.right": False, "axes.grid": True,
         "grid.color": GRID, "grid.linewidth": 0.8, "axes.axisbelow": True, "xtick.major.size": 0, "ytick.major.size": 0,
-        "axes.titlesize": 10.5, "axes.titleweight": "semibold", "axes.titlelocation": "left", "axes.titlepad": 8,
+        "axes.titlesize": 10.5, "axes.titleweight": strong, "axes.titlelocation": "left", "axes.titlepad": 8,
         "legend.frameon": False, "legend.fontsize": 9, "savefig.dpi": 200, "axes.unicode_minus": True,
         "figure.facecolor": "white", "lines.linewidth": 2, "lines.solid_capstyle": "round",
     })
@@ -47,7 +49,7 @@ def _figure(width: float, height: float, title: str, subtitle: str, handles: lis
     fig = plt.figure(figsize=(width, total), layout="constrained")
     fig.get_layout_engine().set(rect=(0.012, 0.02, 0.976, 1 - band / total - 0.03), w_pad=0.05, h_pad=0.04)
     left = 0.14 / width
-    fig.text(left, 1 - 0.12 / total, title, fontsize=13, fontweight="semibold", va="top")
+    fig.text(left, 1 - 0.12 / total, title, fontsize=13, fontweight=plt.rcParams["figure.titleweight"], va="top")
     fig.text(left, 1 - 0.38 / total, subtitle, fontsize=9.5, color=MUTED, va="top")
     if handles:
         fig.legend(handles=handles, loc="upper left", bbox_to_anchor=(left, 1 - 0.56 / total), ncols=len(handles),
@@ -60,7 +62,7 @@ def _key(color: str, label: str, marker: str = "", line: str = "-", width: float
 
 
 def _percent(ax, axis: str = "y") -> None:
-    getattr(ax, f"{axis}axis").set_major_formatter(matplotlib.ticker.PercentFormatter(1.0, decimals=0))
+    getattr(ax, f"{axis}axis").set_major_formatter(lambda v, _: f"{round(100 * v, 2):g}%")
 
 
 def _reference(ax, value: float, text: str, horizontal: bool = True, below: bool = False) -> None:
@@ -86,7 +88,8 @@ def _dots(ax, rows: list[tuple[str, list[float], str]], value_labels: bool = Tru
         ax.plot([low, high], [i, i], color=color, lw=2, zorder=2)
         ax.plot(mean, i, "o", ms=8, color=color, mec="white", mew=1.5, zorder=3)
         if value_labels:
-            ax.annotate(fmt(mean), (high, i), xytext=(7, 0), textcoords="offset points", va="center", fontsize=9)
+            end, shift, side = (low, -7, "right") if high < 0 else (high, 7, "left")  # never across the zero line
+            ax.annotate(fmt(mean), (end, i), xytext=(shift, 0), textcoords="offset points", va="center", ha=side, fontsize=9)
     ax.set_yticks(range(len(rows)), [r[0] for r in rows], color=INK)
     ax.set_ylim(len(rows) - 0.4, -0.6)
     ax.grid(axis="y", visible=False)
@@ -98,7 +101,7 @@ def _name_line_ends(ax, ends: list[tuple[float, float, str]], gap: float) -> Non
     y_text = None
     for x, y, name in sorted(ends, key=lambda e: e[1]):
         y_text = y if y_text is None else max(y, y_text + gap)
-        ax.annotate(name, (x, y), xytext=(x + 25, y_text), textcoords="data", va="center", fontsize=9, annotation_clip=False,
+        ax.annotate(name, (x, y), xytext=(x + 45, y_text), textcoords="data", va="center", fontsize=9, annotation_clip=False,
                     arrowprops=dict(arrowstyle="-", color=AXIS, lw=0.8, shrinkA=0, shrinkB=3) if abs(y_text - y) > gap / 4 else None)
 
 
@@ -155,8 +158,10 @@ def fig_questions(s: dict, out: Path) -> None:
                   f"Paired within person, {KEY_MS / 1000:g} s after foot lift, 95% intervals. Blue: questions fixed in advance.")
     ax = fig.subplots()
     _dots(ax, rows, fmt=_signed)
+    ax.margins(x=0.12)
     ax.axvline(0, color=AXIS, lw=1.2, zorder=1)
-    ax.xaxis.set_major_formatter(lambda v, _: f"{100 * v:+.0f}".replace("-", "\u2212") if abs(v) > 1e-9 else "0")
+    ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(nbins=8, steps=[1, 2, 5, 10]))
+    ax.xaxis.set_major_formatter(lambda v, _: f"{round(100 * v, 2):+g}".replace("-", "\u2212") if abs(v) > 1e-9 else "0")
     ax.set_xlabel("Change in balanced accuracy, percentage points")
     fig.savefig(out); plt.close(fig)
 
@@ -191,7 +196,7 @@ def fig_commit(s: dict, out: Path) -> None:
             if group == "stroke":
                 for p, a, b in zip(points, x, y, strict=True):
                     if p["threshold"] in (0.5, 0.8, 0.95):
-                        ax.annotate(f"{100 * p['threshold']:.0f}% sure", (a, b), xytext=(9, -5), textcoords="offset points", fontsize=8.5, va="center")
+                        ax.annotate(f"{100 * p['threshold']:.0f}% sure", (a, b), xytext=(-7, 8), textcoords="offset points", fontsize=8.5, va="center", ha="right")
     ax.set_xlabel("Median time from foot lift to decision (ms)"); ax.set_ylabel("Balanced accuracy"); _percent(ax)
     ax.margins(y=0.1); ax.set_xlim(left=0); ax.legend(loc="lower right")
     fig.savefig(out); plt.close(fig)
@@ -243,7 +248,8 @@ def fig_before(s: dict, out: Path) -> None:
         if name in s["before"]:
             d = s["before"][name]
             ax.plot(d["ms"], d["curve"], color=color, label=title)
-    _reference(ax, 0.5, "chance 50%")
+    _reference(ax, 0.5, "chance 50%", below=True)
+    ax.set_ylim(bottom=min(ax.get_ylim()[0], 0.488))
     ax.set_xlabel("Time before the foot leaves the ground (ms)"); ax.set_ylabel("Balanced accuracy"); _percent(ax)
     ax.set_xlim(min(ax.get_xlim()[0], -980), 0); ax.legend(loc="upper left")
     fig.savefig(out); plt.close(fig)
@@ -321,9 +327,8 @@ def fig_audit(a: dict, out: Path) -> None:
         ax.plot([low, high], [i, i], color=PALE, lw=8, solid_capstyle="butt"); ax.plot(mid, i, "o", ms=8, color=INK, mec="white", mew=1.5)
     ax.set_yticks(range(4), [NICE[c] for c in CLASSES], color=INK); ax.set_ylim(3.6, -0.6); ax.grid(axis="y", visible=False)
     ax.set_xlim(0, 1); _percent(ax, "x"); ax.set_xlabel("Position in the session (5th to 95th percentile)"); ax.set_title("Everyone did the tasks in the same order", pad=18)
-    names = {"imu": "Motion", "mag": "Magnetometer", "emg": "Muscle", "env": "Muscle envelope", "eeg": "EEG"}
     ax = axes[1]
-    _dots(ax, [(names[k], boot(np.array(v["per_person"])), PALE) for k, v in a["turns"].items()])
+    _dots(ax, [(TURNS[k], boot(np.array(v["per_person"])), PALE) for k, v in a["turns"].items()])
     _reference(ax, 1 / 3, "chance", horizontal=False)
     ax.set_xlim(0.25, 0.8); _percent(ax, "x"); ax.set_xlabel("Balanced accuracy, 3 task blocks"); ax.set_title("Can a turn give away its task block?", pad=18)
     fig.savefig(out); plt.close(fig)
@@ -337,6 +342,8 @@ def _ci(v: list[float], scale: float = 100, digits: int = 1, unit: str = "%") ->
 
 
 def _points(v: list[float]) -> str:
+    if not np.isfinite(v[0]):
+        return "–"
     return f"{100 * v[0]:+.1f} ({100 * v[1]:+.1f} to {100 * v[2]:+.1f})"
 
 
@@ -365,6 +372,27 @@ def _table(head: list[str], rows: list[list[str]]) -> str:
                       *("| " + " | ".join(r) + " |" for r in rows)])
 
 
+def clock_note(s: dict, a: dict) -> list[str]:
+    """Stands next to the main result if turns give the task block away (docs/ANALYSIS_PLAN.md)."""
+    turn = boot(np.array(a["turns"]["imu"]["per_person"])) if a else [0.0] * 3
+    if turn[1] <= 1 / 3:
+        return []
+    # a model that knows the block this well and nothing else: step up and step down share a block, so 3 blocks for 4 movements
+    alone, reached = 0.75 * turn[0], s["movement"]["shin_imu"][str(KEY_MS)]["all"][0]
+    text = (f"> **Read these numbers together with the [shortcut check](#shortcut-check).** Everyone did the tasks in the same order, and motion signals "
+            f"give a little of that away: from a turn, the task block can be guessed in {_ci(turn)} of cases, where chance is 33.3%. The accuracies may partly "
+            f"reflect this. A model that knew only this would reach about {100 * alone:.0f}%, and the two-sensor network reaches {100 * reached:.0f}%.")
+    return [text + (f" {clock_verdict(s['clock'])}" if "clock" in s else ""), ""]
+
+
+def clock_verdict(c: dict) -> str:
+    turns, mixed = c["turns"]["all"][1] > 0.5, c["mix_ups"]["all"][1] > 0
+    if not turns and not mixed:
+        return "Two checks on the trained networks find no sign that they use it."
+    seen = [text for found, text in ((turns, "their answers to turns lean towards the right block"), (mixed, "their mix-ups follow the order of the tasks")) if found]
+    return f"The trained networks do use some of it: {' and '.join(seen)}."
+
+
 def write_results(s: dict, a: dict, run: Path, extra: dict) -> None:
     def picture(name: str, alt: str) -> str:
         return f"![{alt}](figures/{name}.png)\n" if (run / "figures" / f"{name}.png").exists() else ""
@@ -373,15 +401,15 @@ def write_results(s: dict, a: dict, run: Path, extra: dict) -> None:
     m, key = s["movement"], str(KEY_MS)
     groups = [g for g in ("all", "stroke", "healthy") if g == "all" or s[g]]
     label = {"all": f"Everyone (n = {s['people']})", "stroke": f"Stroke patients (n = {s['stroke']})", "healthy": f"Healthy adults (n = {s['healthy']})"}
-    t = ["# Results", "", "This page is written by `stepahead report` from `summary.json`. No number was typed by hand.", ""]
+    t = ["# Results", "", "This page is written by `stepahead score` from `summary.json`. No number was typed by hand.", ""]
     if design:
         t += ["> **Design-phase run on the development people. These numbers are not results.**", ""]
     t += [f"Tested on {s['people']} people ({s['stroke']} stroke patients, {s['healthy']} healthy adults) that the models never saw in training. "
-          f"{s['seeds']} random seed(s). Numbers are averages over people with 95% bootstrap intervals.", ""]
+          f"{s['seeds']} random seed{'s' if s['seeds'] != 1 else ''}. Numbers are averages over people with 95% bootstrap intervals.", ""]
     t += ["## The questions fixed in advance", "",
           _table(["Question", "Difference", "p (Holm)", "People better / worse", "Answer"],
                  [[f"**{h['name']}** {h['question']}", _difference(h), _p(h["p_holm"]), f"{h['better']} / {h['worse']}", verdict(h)] for h in s["hypotheses"]]),
-          "", picture("questions", "Paired differences with intervals")]
+          "", *clock_note(s, a), picture("questions", "Paired differences with intervals")]
     t += ["## How early", "", _table(["Two shin motion sensors, time after foot lift", *(label[g] for g in groups)],
                                      [[f"{ms} ms", *(_ci(m["shin_imu"][ms][g]) for g in groups)] for ms in m["shin_imu"] if ms != "title"]),
           "", picture("time_curve", "Accuracy over time for motion, muscle and EEG")]
@@ -392,7 +420,12 @@ def write_results(s: dict, a: dict, run: Path, extra: dict) -> None:
     rows = [[d["title"], *(_ci(d[key][g]) for g in groups)] for n, d in m.items() if n != "one_strap"]
     rows += [[f"Authors' method, re-created: {RECIPE[n]}", *(_ci(s["recipe"][n][key][g]) for g in groups)] for n in RECIPE if n in s["recipe"]]
     t += [f"## Every model, {KEY_MS / 1000:g} s after foot lift", "", _table(["Model", *(label[g] for g in groups)], rows), "",
-          picture("sensors", "Accuracy by sensor set"), picture("confusion", "Confusion matrices")]
+          picture("sensors", "Accuracy by sensor set")]
+    if "shin_imu - all_imu" in s["comparisons"]:
+        d = s["comparisons"]["shin_imu - all_imu"]["difference"]
+        t += [f"Two motion sensors against eight: {_points(d)} points. " + ("Two are as good as eight, by the limit set in advance (at most 3 points worse)."
+              if d[1] > -0.03 else "The limit set in advance for \"as good as eight\" (at most 3 points worse) is not met."), ""]
+    t += [picture("confusion", "Confusion matrices")]
     if s["straps"]:
         rows = []
         for n, title in (("shin_imu", "Trained with two straps, one is lost"), ("one_strap", "Trained for one strap")):
@@ -423,9 +456,17 @@ def write_results(s: dict, a: dict, run: Path, extra: dict) -> None:
     if s["clinical"]:
         t += [_table(["In patients, accuracy and", "Rank correlation", "p", "n"], [[d["title"], f"{d['rho']:+.2f}", _p(d["p"]), str(d["n"])] for d in s["clinical"].values()]), ""]
     if a:
-        t += ["## Shortcut check", "", picture("audit", "Task order and the turn test"),
+        t += ["## Shortcut check", "", "Everyone walked first, then stepped over obstacles, then stepped up and down. Is there anything in the signals that gives this order away?", "",
+              picture("audit", "Task order and the turn test"),
               _table(["From a turn, guess the task block (chance 33.3%)", "Accuracy", "With shuffled labels"],
-                     [[k, f"{100 * v['mean']:.1f}%", f"{100 * v['shuffled_labels']:.1f}%"] for k, v in a["turns"].items()]), ""]
+                     [[TURNS[k], _ci(boot(np.array(v["per_person"]))), f"{100 * v['shuffled_labels']:.1f}%"] for k, v in a["turns"].items()]), ""]
+    if "clock" in s:
+        c = s["clock"]
+        t += [f"Do the trained two-sensor networks use it? Both checks look at their answers {c['ms']} ms after the start. {clock_verdict(c)}", "",
+              _table(["Check on the trained networks", *(label[g] for g in groups), "Without a clock"],
+                     [["Given a turn, they favor the block it came from", *(_ci(c["turns"][g]) for g in groups), "50%"],
+                      ["The same for the real movements, for comparison", *(_ci(c["movements"][g]) for g in groups), "–"],
+                      ["Obstacle and step-up mix-ups that follow the task order, minus those against it (points)", *(_points(c["mix_ups"][g]) for g in groups), "0"]]), ""]
     if "export" in extra:
         x = extra["export"]
         t += ["## On the device", "", _table(["", ""], [[k, str(v)] for k, v in x["readable"].items()]), ""]

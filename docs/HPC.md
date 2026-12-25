@@ -65,4 +65,6 @@ The run ends by writing `results_main.zip` in the project folder: tables, figure
 | `... units failed` | Run the same command once more. If they fail again, send the last 60 lines of the log. |
 | The run stopped for any other reason | Send the last 40 lines: `tail -n 40 logs/main-*.out` |
 
+To write the tables, figures and the ZIP again from the finished networks (about a minute): `.venv/bin/stepahead run --stages score`
+
 Starting again never repeats finished work. If the settings or the training code changed, the earlier results folder is renamed and kept.

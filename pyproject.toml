@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "stepahead"
 version = "0.1.0"
-description = "Early movement recognition for stroke patients from two shin-worn sensors, trained with EEG, EMG and motion data"
+description = "Early movement recognition for stroke patients from two shin motion sensors, compared with EEG, EMG and eight motion sensors"
 readme = "README.md"
 requires-python = ">=3.10"
 license = "MIT"

@@ -10,6 +10,7 @@ import numpy as np
 from scipy.stats import spearmanr, wilcoxon
 
 from .audit import balanced_accuracy
+from .clock import clock
 from .constants import CLASSES, FS_RAW
 from .data import OUTPUT_MS, frame_of, read_participants
 from .stream import THRESHOLDS, score_stream
@@ -358,5 +359,7 @@ def evaluate(run: str, cache: str) -> dict:
         summary["transfer"] = {"everyone": boot(full), "healthy_only": boot(healthy), "patients_only": boot(patients),
                                "everyone - healthy_only": paired(full, healthy)}
     summary["comparisons"] = more
+    if any((r.run / "raw" / "shin_imu").glob("*.pt")):
+        summary["clock"] = clock(r, cache, KEY_MS)
     (Path(run) / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")
     return summary

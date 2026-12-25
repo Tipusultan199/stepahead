@@ -54,6 +54,10 @@ These results are shown with intervals and without claims of significance:
 - If turns reveal the task block clearly above chance for motion signals, the accuracies may partly reflect the time of recording. This would be stated next to the main result.
 - If the left-right mirror check fails on all 70 people, the mirroring step is wrong and the study has to be repeated without it.
 
-## Changes after 2026-12-24
+## Changes after the main run (finished on 2026-12-24)
 
-None so far.
+- **Two checks on the trained networks were added** (`src/stepahead/clock.py`). The reason: the turn test above came out above chance for motion signals (40.3%, chance is 33.3%). The checks, and the wording for either outcome, were written and tried on the 12 development people before their results on the 58 held-out people were seen. They change no other number.
+- The statement that this plan asks for in that case now stands next to the main result.
+- Figures: rounded axis labels in one figure were corrected, and a few labels were moved.
+
+The networks, their predictions and the statistics are the ones of the main run.

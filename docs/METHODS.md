@@ -39,7 +39,7 @@ If ICA fails on a recording, only the average reference is applied to it; the la
 
 With two motion sensors it has 100,228 weights.
 
-**The right leg is mirrored.** A reflection flips one axis of acceleration and two axes of angular velocity. The dataset documentation says the axis directions could not be recovered, so `stepahead audit` checks this in the data: average left and right waveforms must agree with exactly those signs.
+**The right leg is mirrored.** A reflection flips one axis of acceleration and two axes of angular velocity. The dataset documentation says the axis directions could not be recovered, so `audit.py` checks this in the data: average left and right waveforms must agree with exactly those signs.
 
 **Training.** Class-balanced batches, AdamW, one-cycle learning rate, averaged weights. Augmentation: swapping left and right, small random rotations of each sensor (a strap put on slightly differently), amplitude changes, noise, a jitter of ±40 ms on the foot-lift mark, and random loss of sensors. All settings are in `train.Recipe`.
 
@@ -83,7 +83,14 @@ A network estimates the activity of eight muscles from the motion sensors. The s
 
 ## Looking for shortcuts
 
-Everyone did walking first, then obstacles, then steps. The class is therefore also a clock, and anything that drifts during a session could give it away. People turn around in all three blocks, and a turn is the same movement each time. If a classifier can tell from a turn which block it belongs to, the signals carry the time of recording. `stepahead audit` measures this for each signal type.
+Everyone did walking first, then obstacles, then steps. The class is therefore also a clock, and anything that drifts during a session could give it away. People turn around in all three blocks, and a turn is the same movement each time. If a classifier can tell from a turn which block it belongs to, the signals carry the time of recording. `stepahead run` measures this for each signal type (`audit.py`).
+
+On all 70 people, turns did give their block away a little: 40.3% for motion signals, where chance is 33.3%. This can be a trace of the clock, such as a strap that slips or tiredness. It can also be a real difference, because people may turn differently next to a box. The test cannot tell the two apart. The note next to the main result says what a model would reach with this knowledge alone: if it guesses the block right in a share *a* of cases, it gets 0.75 *a*, because step up and step down share a block.
+
+Two more checks ask whether the evaluated two-sensor networks use the clock (`clock.py`). They were added after the main run; see the end of [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md).
+
+- *Turns.* The networks are given turns instead of movements. The number is how often a block gets a higher probability for one of its own turns than for a turn from another block. Without a clock it is 50%.
+- *Mix-ups.* Most errors are between obstacles and step ups, and the obstacles came right before the steps. If the clock mattered, the last obstacles would be taken for step ups more often than the first ones, and the first step ups for obstacles more often than the last ones. The number is the difference, and without a clock it is 0.
 
 ## On the device
 

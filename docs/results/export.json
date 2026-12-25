@@ -1,0 +1,31 @@
+{
+ "model": "f00_s0.pt",
+ "tested_on": "sub-st04",
+ "decisions": 3000,
+ "parameters": 101101,
+ "multiply_adds_per_decision": 116064,
+ "state_bytes": 24192,
+ "onnx_problem": null,
+ "cpu": "x86_64",
+ "runs": {
+  "PyTorch, step by step": {
+   "largest_difference": 2.6226043701171875e-06,
+   "ms_median": 0.6735497154295444,
+   "ms_p99": 0.7085843943059444
+  },
+  "ONNX Runtime": {
+   "largest_difference": 2.384185791015625e-06,
+   "ms_median": 0.09359512478113174,
+   "ms_p99": 0.09918628260493277
+  }
+ },
+ "onnx_bytes": 419722,
+ "readable": {
+  "Weights": "101,101",
+  "Multiply-adds per decision": "116,064",
+  "Memory carried between decisions": "23.6 kB",
+  "ONNX file": "410 kB",
+  "PyTorch, step by step, one CPU thread": "median 0.674 ms, 99th percentile 0.709 ms per decision; largest difference to the original network 2.6e-06",
+  "ONNX Runtime, one CPU thread": "median 0.094 ms, 99th percentile 0.099 ms per decision; largest difference to the original network 2.4e-06"
+ }
+}
