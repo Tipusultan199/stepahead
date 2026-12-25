@@ -56,7 +56,7 @@ These results are shown with intervals and without claims of significance:
 
 ## Changes after the main run (finished on 2026-12-24)
 
-- **Two checks on the trained networks were added** (`src/stepahead/clock.py`). The reason: the turn test above came out above chance for motion signals (40.3%, chance is 33.3%). The checks, and the wording for either outcome, were written and tried on the 12 development people before their results on the 58 held-out people were seen. They change no other number.
+- **Two checks on the trained networks were added** (`src/stepahead/clock.py`). The reason: the turn test above came out above chance for motion signals (40.3%, chance is 33.3%). The checks, and the wording for either outcome, were written and tried on the 12 development people before their results on the 58 held-out people were seen. They change no other number. Afterwards "no sign" became "no clear sign" in that wording, because the interval of the first check only just includes chance (51.5%, 49.7 to 53.3).
 - The statement that this plan asks for in that case now stands next to the main result.
 - Figures: rounded axis labels in one figure were corrected, and a few labels were moved.
 

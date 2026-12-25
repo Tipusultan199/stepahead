@@ -10,13 +10,13 @@
  "runs": {
   "PyTorch, step by step": {
    "largest_difference": 2.6226043701171875e-06,
-   "ms_median": 0.6735497154295444,
-   "ms_p99": 0.7085843943059444
+   "ms_median": 0.6863200105726719,
+   "ms_p99": 0.7113877590745686
   },
   "ONNX Runtime": {
-   "largest_difference": 2.384185791015625e-06,
-   "ms_median": 0.09359512478113174,
-   "ms_p99": 0.09918628260493277
+   "largest_difference": 2.6226043701171875e-06,
+   "ms_median": 0.09483471512794495,
+   "ms_p99": 0.09996754117310046
   }
  },
  "onnx_bytes": 419722,
@@ -25,7 +25,7 @@
   "Multiply-adds per decision": "116,064",
   "Memory carried between decisions": "23.6 kB",
   "ONNX file": "410 kB",
-  "PyTorch, step by step, one CPU thread": "median 0.674 ms, 99th percentile 0.709 ms per decision; largest difference to the original network 2.6e-06",
-  "ONNX Runtime, one CPU thread": "median 0.094 ms, 99th percentile 0.099 ms per decision; largest difference to the original network 2.4e-06"
+  "PyTorch, step by step, one CPU thread": "median 0.686 ms, 99th percentile 0.711 ms per decision; largest difference to the original network 2.6e-06",
+  "ONNX Runtime, one CPU thread": "median 0.095 ms, 99th percentile 0.100 ms per decision; largest difference to the original network 2.6e-06"
  }
 }

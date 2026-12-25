@@ -154,15 +154,16 @@ def fig_questions(s: dict, out: Path) -> None:
     more = {"shin_imu - all_imu": "2 motion sensors instead of 8", "shin_imu - shin_imu_emg": "Shin motion alone instead of motion + muscle",
             "full - full_shuffled": "Real instead of shuffled EEG, all sensors worn", "shin_history - shin_imu": "Also seeing 1 s before foot lift"}
     rows += [(title, s["comparisons"][k]["difference"], PALE) for k, title in more.items() if k in s["comparisons"]]
-    fig = _figure(8.4, 0.36 * len(rows) + 0.7, "What makes a difference?",
+    fig = _figure(9.6, 0.36 * len(rows) + 0.7, "What makes a difference?",
                   f"Paired within person, {KEY_MS / 1000:g} s after foot lift, 95% intervals. Blue: questions fixed in advance.")
     ax = fig.subplots()
     _dots(ax, rows, fmt=_signed)
-    ax.margins(x=0.12)
+    low, high = min(r[1][1] for r in rows), max(r[1][2] for r in rows)
+    ax.set_xlim(low - 0.2 * (high - low), high + 0.06 * (high - low))  # room for a number on the left
     ax.axvline(0, color=AXIS, lw=1.2, zorder=1)
     ax.xaxis.set_major_locator(matplotlib.ticker.MaxNLocator(nbins=8, steps=[1, 2, 5, 10]))
     ax.xaxis.set_major_formatter(lambda v, _: f"{round(100 * v, 2):+g}".replace("-", "\u2212") if abs(v) > 1e-9 else "0")
-    ax.set_xlabel("Change in balanced accuracy, percentage points")
+    ax.set_xlabel("Change in balanced accuracy (points)")
     fig.savefig(out); plt.close(fig)
 
 
@@ -388,7 +389,7 @@ def clock_note(s: dict, a: dict) -> list[str]:
 def clock_verdict(c: dict) -> str:
     turns, mixed = c["turns"]["all"][1] > 0.5, c["mix_ups"]["all"][1] > 0
     if not turns and not mixed:
-        return "Two checks on the trained networks find no sign that they use it."
+        return "Two checks on the trained networks find no clear sign that they use it."
     seen = [text for found, text in ((turns, "their answers to turns lean towards the right block"), (mixed, "their mix-ups follow the order of the tasks")) if found]
     return f"The trained networks do use some of it: {' and '.join(seen)}."
 

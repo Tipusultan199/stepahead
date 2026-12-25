@@ -13,7 +13,7 @@ Tested on 58 people (34 stroke patients, 24 healthy adults) that the models neve
 | **H3** Does real EEG in the teacher help the motion-only model? | -0.2 (-0.5 to +0.2) points | 1.000 | 23 / 30 | No clear difference |
 | **H4** Can two motion sensors estimate muscle activity better than the average curve of the true movement? | +0.16 (+0.14 to +0.18) in correlation | < 0.001 | 58 / 0 | Yes |
 
-> **Read these numbers together with the [shortcut check](#shortcut-check).** Everyone did the tasks in the same order, and motion signals give a little of that away: from a turn, the task block can be guessed in 40.3% (38.3 to 42.4) of cases, where chance is 33.3%. The accuracies may partly reflect this. A model that knew only this would reach about 30%, and the two-sensor network reaches 92%.
+> **Read these numbers together with the [shortcut check](#shortcut-check).** Everyone did the tasks in the same order, and motion signals give a little of that away: from a turn, the task block can be guessed in 40.3% (38.3 to 42.4) of cases, where chance is 33.3%. The accuracies may partly reflect this. A model that knew only this would reach about 30%, and the two-sensor network reaches 92%. Two checks on the trained networks find no clear sign that they use it.
 
 ![Paired differences with intervals](figures/questions.png)
 
@@ -29,6 +29,8 @@ Tested on 58 people (34 stroke patients, 24 healthy adults) that the models neve
 | 1240 ms | 99.0% (98.1 to 99.6) | 98.7% (97.3 to 99.6) | 99.5% (98.8 to 99.9) |
 
 ![Accuracy over time for motion, muscle and EEG](figures/time_curve.png)
+
+At 500 ms the random seeds, one by one, give 91.9%, 91.6%, 91.5%.
 
 Deciding as soon as the model is 80% sure: median 194 ms after foot lift, balanced accuracy 87.6% (85.8 to 89.3) (patients: 187 ms, 87.7% (85.3 to 90.0)). In 99.9% (99.8 to 100.0) of the movements this is before the mark that ends the movement.
 
@@ -157,6 +159,14 @@ Everyone walked first, then stepped over obstacles, then stepped up and down. Is
 | Muscle envelope | 37.7% (35.5 to 39.8) | 34.6% |
 | EEG | 36.7% (34.5 to 39.2) | 33.4% |
 
+**The trained two-sensor networks.** Two checks on the trained networks find no clear sign that they use it. The numbers are from their answers 500 ms after the start of a turn or movement.
+
+| Check on the trained networks | Everyone (n = 58) | Stroke patients (n = 34) | Healthy adults (n = 24) | Without a clock |
+|---|---:|---:|---:|---:|
+| Given a turn, they favor the block it came from | 51.5% (49.7 to 53.3) | 52.1% (49.3 to 54.9) | 50.6% (48.9 to 52.2) | 50% |
+| The same for the real movements, for comparison | 98.7% (97.6 to 99.4) | 98.0% (96.2 to 99.2) | 99.6% (99.4 to 99.8) | – |
+| Obstacle and step-up mix-ups that follow the task order, minus those against it (points) | -1.2 (-3.7 to +1.1) | -1.7 (-5.4 to +1.8) | -0.6 (-3.0 to +2.0) | 0 |
+
 ## On the device
 
 |  |  |
@@ -165,8 +175,8 @@ Everyone walked first, then stepped over obstacles, then stepped up and down. Is
 | Multiply-adds per decision | 116,064 |
 | Memory carried between decisions | 23.6 kB |
 | ONNX file | 410 kB |
-| PyTorch, step by step, one CPU thread | median 0.674 ms, 99th percentile 0.709 ms per decision; largest difference to the original network 2.6e-06 |
-| ONNX Runtime, one CPU thread | median 0.094 ms, 99th percentile 0.099 ms per decision; largest difference to the original network 2.4e-06 |
+| PyTorch, step by step, one CPU thread | median 0.686 ms, 99th percentile 0.711 ms per decision; largest difference to the original network 2.6e-06 |
+| ONNX Runtime, one CPU thread | median 0.095 ms, 99th percentile 0.100 ms per decision; largest difference to the original network 2.6e-06 |
 
 ## Run
 

@@ -70,7 +70,10 @@ def test_the_other_numbers(summary, readme):
     assert f"reaches {100 * summary['straps']['one_strap']['either']['all'][0]:.0f}%" in _line(readme, "One sensor.")
 
 
-def test_the_shortcut_note(readme):
+def test_the_shortcut_note(summary, readme):
     turn = np.mean(json.loads((RESULTS / "audit.json").read_text(encoding="utf-8"))["turns"]["imu"]["per_person"])
     row = _line(readme, "did the tasks in the same order")
     assert f"in {100 * turn:.0f}% of cases" in row and f"about {75 * turn:.0f}%" in row
+    lean, low, high = summary["clock"]["turns"]["all"]
+    assert low < 0.5 and f"{100 * lean:.1f}% of the time ({100 * low:.1f} to {100 * high:.1f})" in row
+    assert f"{100 * summary['clock']['movements']['all'][0]:.1f}% for real movements" in row

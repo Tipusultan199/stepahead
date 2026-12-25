@@ -74,7 +74,7 @@ def test_the_report_says_what_was_found():
     def found(turns, mixed):
         return report.clock_verdict({"turns": {"all": [turns, turns - 0.02, turns + 0.02]}, "mix_ups": {"all": [mixed, mixed - 0.01, mixed + 0.01]}})
 
-    assert "no sign" in found(0.51, 0.005) and "no sign" in found(0.45, -0.05)
+    assert "no clear sign" in found(0.51, 0.005) and "no clear sign" in found(0.45, -0.05)
     assert "turns" in found(0.6, 0.0) and "mix-ups" not in found(0.6, 0.0)
     assert "mix-ups" in found(0.5, 0.05) and "turns" in found(0.6, 0.05)
     s = {"movement": {"shin_imu": {"500": {"all": [0.9, 0.8, 1.0]}}}}

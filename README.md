@@ -16,7 +16,7 @@ Tested on 58 people the network never saw: 34 patients in the first two weeks af
 | StepAhead, 8 muscle sensors only | 72.2% (69.1 to 75.3) | 69.3% (64.6 to 73.7) |
 | StepAhead, 59 EEG electrodes only | 35.8% (34.4 to 37.2) | 36.1% (34.3 to 38.0) |
 
-> Everyone in this dataset did the tasks in the same order, and the motion signals hold a small trace of it: from a turn, the task block can be guessed in 40% of cases, where chance is 33%. The accuracies may partly reflect this. A model that knew only this would reach about 30%. See the [shortcut check](docs/results/RESULTS.md#shortcut-check).
+> Everyone in this dataset did the tasks in the same order, and the motion signals hold a small trace of it: from a turn, the task block can be guessed in 40% of cases, where chance is 33%. A model that knew only this would reach about 30%. The trained networks show no clear sign of using it: given turns, they favor the right block 51.5% of the time (49.7 to 53.3), where chance is 50%, against 98.7% for real movements. A small effect on the accuracies cannot be ruled out. See the [shortcut check](docs/results/RESULTS.md#shortcut-check).
 
 ![Accuracy over time after foot lift, for motion, muscle and EEG signals](docs/results/figures/time_curve.png)
 
