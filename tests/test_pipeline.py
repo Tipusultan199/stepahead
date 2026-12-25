@@ -53,6 +53,7 @@ def test_whole_study(dataset, cache, tmp_path):
     assert s["people"] == 4 and "sub-hc01" not in s["subjects"]  # the development person is not scored
     assert [h["name"] for h in s["hypotheses"]] == ["H1", "H2", "H3", "H4"]
     assert 0 <= s["clock"]["turns"]["all"][0] <= 1  # the trained networks were tried on turns
+    assert sum(s["each_seed"]) / s["seeds"] == pytest.approx(s["movement"]["shin_imu"]["500"]["all"][0])
     text = (out / "RESULTS.md").read_text(encoding="utf-8")
     assert "nan" not in text.lower().split("## run")[0].replace("finance", "")
     assert len(list((out / "figures").glob("*.png"))) == 11

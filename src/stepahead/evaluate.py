@@ -112,6 +112,11 @@ class Results:
             self._tables[name, key] = np.mean(seeds, axis=0)
         return self._tables[name, key]
 
+    def each_seed(self, name: str, ms: int) -> list[float]:
+        """The average over people for every random seed on its own."""
+        return [float(np.mean([balanced_accuracy(d["label"][m], d["x"][m, frame_of(ms)].argmax(-1)) for m in (d["person"] == p for p in self.people)]))
+                for _, d in sorted(self.by_seed(name).items())]
+
     def per_person(self, name: str, ms: int, key: str = "logits") -> np.ndarray:
         """Balanced accuracy of each person ``ms`` after foot lift."""
         return self.recipe_person(name[7:], ms) if name.startswith("recipe:") else self.table(name, key)[:, frame_of(ms)]
@@ -358,7 +363,7 @@ def evaluate(run: str, cache: str) -> dict:
         full, healthy, patients = (r.per_person(v, KEY_MS)[s] for v in ("shin_imu", "shin_healthy", "shin_stroke"))
         summary["transfer"] = {"everyone": boot(full), "healthy_only": boot(healthy), "patients_only": boot(patients),
                                "everyone - healthy_only": paired(full, healthy)}
-    summary["comparisons"] = more
+    summary["comparisons"], summary["each_seed"] = more, r.each_seed("shin_imu", KEY_MS)
     if any((r.run / "raw" / "shin_imu").glob("*.pt")):
         summary["clock"] = clock(r, cache, KEY_MS)
     (Path(run) / "summary.json").write_text(json.dumps(summary, indent=1), encoding="utf-8")

@@ -413,6 +413,8 @@ def write_results(s: dict, a: dict, run: Path, extra: dict) -> None:
     t += ["## How early", "", _table(["Two shin motion sensors, time after foot lift", *(label[g] for g in groups)],
                                      [[f"{ms} ms", *(_ci(m["shin_imu"][ms][g]) for g in groups)] for ms in m["shin_imu"] if ms != "title"]),
           "", picture("time_curve", "Accuracy over time for motion, muscle and EEG")]
+    if len(s.get("each_seed", [])) > 1:
+        t += [f"At {KEY_MS} ms the random seeds, one by one, give {', '.join(f'{100 * v:.1f}%' for v in s['each_seed'])}.", ""]
     p = {f"{x['threshold']:g}": x for x in s["commit"]["points"]}["0.8"]
     t += [f"Deciding as soon as the model is 80% sure: median {p['median_ms']['all'][0]:.0f} ms after foot lift, balanced accuracy {_ci(p['accuracy']['all'])} "
           f"(patients: {p['median_ms']['stroke'][0]:.0f} ms, {_ci(p['accuracy']['stroke'])}). "
@@ -462,7 +464,7 @@ def write_results(s: dict, a: dict, run: Path, extra: dict) -> None:
                      [[TURNS[k], _ci(boot(np.array(v["per_person"]))), f"{100 * v['shuffled_labels']:.1f}%"] for k, v in a["turns"].items()]), ""]
     if "clock" in s:
         c = s["clock"]
-        t += [f"Do the trained two-sensor networks use it? Both checks look at their answers {c['ms']} ms after the start. {clock_verdict(c)}", "",
+        t += [f"**The trained two-sensor networks.** {clock_verdict(c)} The numbers are from their answers {c['ms']} ms after the start of a turn or movement.", "",
               _table(["Check on the trained networks", *(label[g] for g in groups), "Without a clock"],
                      [["Given a turn, they favor the block it came from", *(_ci(c["turns"][g]) for g in groups), "50%"],
                       ["The same for the real movements, for comparison", *(_ci(c["movements"][g]) for g in groups), "–"],
